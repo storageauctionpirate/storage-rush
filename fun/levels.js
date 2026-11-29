@@ -13,9 +13,9 @@ export function reserveFor(pull,cells,dust){return Math.max(10,pull-cells+10+(du
 // The scripted first six units, then generated ones.
 export function levelDef(n,F,o={}){
   const T=[
-    {name:'Garage Door',blurb:'Make four in a row for a Hand Truck.',mask:'full',types:5,moves:15,pull:50,dust:[[3,1],[4,5]],finds:2,tape:0,crate:0,web:0,hint:true},
-    {name:'Tape Stack',blurb:'Taped boxes open when stuff next to them goes.',mask:'full',types:5,moves:13,pull:58,dust:[[5,3]],finds:1,tape:6,crate:0,web:0},
-    {name:'Dusty Shelf',blurb:'Dig up what hides under the dust sheets.',mask:'shelf',types:5,moves:20,pull:58,dust:'rand6',finds:3,tape:2,crate:0,web:0},
+    {name:'Garage Door',blurb:'Make four in a row for a Hand Truck.',mask:'full',types:5,moves:16,pull:64,dust:[[3,1],[4,5]],finds:2,tape:0,crate:0,web:0,hint:true},
+    {name:'Tape Stack',blurb:'Taped boxes open when stuff next to them goes.',mask:'full',types:5,moves:14,pull:70,dust:[[5,3]],finds:1,tape:6,crate:0,web:0},
+    {name:'Dusty Shelf',blurb:'Dig up what hides under the dust sheets.',mask:'shelf',types:5,moves:20,pull:52,dust:'rand6',finds:3,tape:2,crate:0,web:0},
     {name:'Padlock Alley',blurb:'Break the padlocked crates. Specials hit hard.',mask:'corners',types:5,moves:14,pull:62,dust:'rand3',finds:1,tape:2,crate:4,unlock:3,web:0},
     {name:'Web Cellar',blurb:'Webbed pieces need two hits. A HOT piece pays triple.',mask:'full',types:5,moves:17,pull:66,dust:'rand5',finds:2,tape:3,crate:0,web:6},
     {name:'Sealed Estate',blurb:'Everything at once. The big one.',mask:'cross',types:6,moves:21,pull:78,dust:'rand8',finds:4,tape:3,crate:3,unlock:3,web:4,boss:true}

@@ -11,6 +11,7 @@ function noise(d,o={}){const c=ctx();if(!c||!on)return;const n=Math.floor(c.samp
   const s=c.createBufferSource();s.buffer=b;const f=c.createBiquadFilter();f.type=o.type||'bandpass';f.frequency.value=o.f||1800;f.Q.value=o.q||1;const g=c.createGain();g.gain.value=o.v==null?.2:o.v;s.connect(f).connect(g).connect(master);s.start(c.currentTime+(o.at||0));}
 const LADDER=[0,2,4,7,9,12,14,16,19,21,24,26];const hz=(st)=>523.25*Math.pow(2,st/12);
 export const A={
+  unlock(){ctx();},
   pop(chain=1,n=3){const st=LADDER[Math.min(chain-1,LADDER.length-1)];tone(hz(st),.11,{type:'sine',v:.1+Math.min(chain,6)*.012});if(n>3)tone(hz(st+4),.14,{type:'triangle',v:.07,at:.04});if(chain>1)tone(hz(st+7),.12,{type:'sine',v:.05,at:.07});noise(.05,{f:3000+chain*400,v:.05});},
   chainWord(chain){if(chain<2)return;const st=LADDER[Math.min(chain-1,LADDER.length-1)];[0,4,7].slice(0,Math.min(3,chain)).forEach((x,i)=>tone(hz(st+x+12),.22,{type:'triangle',v:.07,at:i*.05}));if(chain>=5){noise(.4,{f:5000,v:.12});tone(hz(st-12),.5,{type:'sawtooth',v:.07,lp:900});}},
   swap(){tone(420,.06,{type:'sine',v:.06,to:560});},bad(){tone(180,.18,{type:'sawtooth',v:.05,to:120,lp:700});},

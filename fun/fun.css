@@ -79,3 +79,6 @@ body.clean #goals,body.titleOn #goals{display:none}
 .env span{display:block;font:22px var(--disp);color:var(--brown);margin-top:4px}.env.open{animation:cardpop .35s both}.env.lose span{color:#1f7a2b}.env.beat span{color:#c62d1a}
 .bar.big{height:16px;background:#e8d3a4;border:3px solid var(--ink);border-radius:8px;overflow:hidden;margin:8px 0}.bar.big i{display:block;height:100%;width:50%;background:linear-gradient(#9be27f,#4fb04a)}
 .loot.done{opacity:.6}
+
+.loot .primary{min-height:44px;font-size:17px;padding:7px 12px 4px;white-space:nowrap;width:auto}
+.loot .desc{min-width:0}

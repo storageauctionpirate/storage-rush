@@ -5,24 +5,26 @@ const [,,W='390',H='844',OUT='',MAX='400']=process.argv;const BASE=process.env.B
 if(OUT)fs.mkdirSync(OUT,{recursive:true});
 (async()=>{const m=+W<600;const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
  const p=await b.newPage();const errs=[];p.on('pageerror',e=>errs.push('PE '+e.message));p.on('console',x=>{if(x.type()==='error')errs.push(x.text());});p.on('response',r=>{if(r.status()>=400)errs.push(r.status()+' '+r.url());});
+ p.on('framenavigated',f=>{if(f===p.mainFrame())console.log('  NAV',f.url(),'last:',global.LAST);});
  await p.setViewport({width:+W,height:+H,deviceScaleFactor:m?2:1,isMobile:m,hasTouch:m});
  const tag=`${W}x${H}`;const shots=new Set();const snap=async n=>{if(!OUT||shots.has(n))return;shots.add(n);await p.screenshot({path:path.join(OUT,`${tag}-${n}.jpg`),type:'jpeg',quality:80});console.log('  shot',n);};
  const T0=Date.now(),ev={};const mark=(k)=>{if(!ev[k]){ev[k]=Math.round((Date.now()-T0)/1000);console.log('  EVENT',k,'@',ev[k]+'s');}};
  await p.goto(BASE+'fun/?fresh=1&debug=1',{waitUntil:'load'});await p.waitForFunction(()=>window.BP&&BP.perf().readyMs!=null,{timeout:60000});await sleep(1200);await snap('01-title');
  await p.click('[data-act=start]');
  const S=()=>p.evaluate(()=>BP.state());
- const click=async sel=>{const h=await p.$(sel);if(h){await h.click();return true;}return false;};
+ const click=async sel=>{global.LAST=sel;try{const h=await p.$(sel);if(h){await h.click();return true;}}catch(e){}return false;};
  const tapReveal=async()=>{await p.mouse.click(+W/2,+H/2);};
  let steps=0,unitsDone=0,lastModalKey='',stuck=0;
  while(steps++<+MAX){
    let s;try{s=await S();}catch(e){break;}
+   if(steps%80===0)console.log('  .. step',steps,await p.evaluate(()=>document.getElementById('modalBody').innerText.replace(/\n/g,' | ').slice(0,200)),JSON.stringify({clean:s.clean,moves:s.moves,st:s.status,busy:s.gridBusy,modal:s.modal,rev:s.reveal,u:s.G.unit,pulled:s.pulled,need:s.need}));
    if(s.reveal){mark('reveal');await snap('reveal-'+(s.G.unit));await sleep(1300);await tapReveal();await sleep(500);continue;}
    if(s.modal){const t=await p.evaluate(()=>document.getElementById('modalBody').innerText);const key=t.slice(0,60);
      if(key===lastModalKey){stuck++;}else{stuck=0;lastModalKey=key;}
      if(/Which locker/.test(t)){await click('[data-act=pickL][data-k=small]:not([disabled])')||await click('[data-act=pickL]:not([disabled])')||await click('#close');await sleep(800);continue;}
      if(/Pick your envelope/.test(t)){mark('sealed');await snap('sealed-pick');const ok=await p.$$('[data-act=envPick]:not([disabled])');if(ok.length>1)await ok[1].click();else await click('[data-act=envPick][data-i="-1"]');await sleep(900);continue;}
      if(/OPENING THE ENVELOPES/.test(t)){await sleep(1800);await snap('sealed-reveal');await sleep(2200);await click('#envGo:not(.hidden)');await sleep(500);continue;}
-     if(/STOP THE NEEDLE/.test(t)){mark('safe');await snap('safe-dial');for(let i=0;i<3;i++){await p.evaluate(()=>{BP.safe().aim();});await sleep(80);await click('#crackBtn');await sleep(i<2?900:1400);}await sleep(800);continue;}
+     if(/STOP THE NEEDLE/.test(t)){mark('safe');await snap('safe-dial');for(let i=0;i<3;i++){await p.evaluate(()=>{const s=BP.safe();if(s){s.aim();s.tap();}});await sleep(i<2?900:1400);}await sleep(800);continue;}
      if(/SAFE OPEN|PERFECT CRACK|PRIED OPEN/.test(t)){mark('safeOpen');await sleep(1400);await snap('safe-open');await click('[data-act=closeModal]');await sleep(400);continue;}
      if(/UNIT SOLD OUT/.test(t)){unitsDone++;mark('unit'+unitsDone);await sleep(2200);await snap('summary-'+unitsDone);await click('[data-act=closeModal]');await sleep(900);continue;}
      if(/OUT OF MOVES/.test(t)){mark('outOfMoves');await snap('out-of-moves');await click('[data-a=push]')||await click('[data-a=retry]');await sleep(900);continue;}
@@ -50,7 +52,7 @@ if(OUT)fs.mkdirSync(OUT,{recursive:true});
    // on the board
    const pan=await p.evaluate(()=>({t:document.getElementById('panel').innerText,hidden:document.getElementById('panel').classList.contains('hidden')}));
    if(!pan.hidden){await sleep(500);if(unitsDone===1&&!ev.board1){ev.board1=1;await snap('03-board-after-unit1');}
-     if(await click('[data-act=goal][data-k=album]'))continue;
+     if(await click('#panel [data-act=goal][data-k=album]'))continue;
      if(await click('[data-act=roll]')){await sleep(5200);continue;}
      if(await click('[data-act=land]')){await sleep(1000);continue;}
      if(await click('[data-act=curb]')){await sleep(1200);continue;}

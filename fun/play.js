@@ -100,8 +100,12 @@ export function setup(api){
     if(resume)toast('Welcome back! '+L.moves+' moves left.',1800);
     api.setBusy(false);return new Promise(r=>{CO.done=r;if(resume&&L.status()!=='play')setTimeout(()=>afterMove({}),0);});}
   function tip(msg,ms=2600){const t=$('gridTip');t.textContent=msg;t.classList.add('flash');clearTimeout(tip.t);tip.t=setTimeout(()=>{t.classList.remove('flash');},ms);}
+  async function unstick(){if(!L||L.status()!=='play'||L.hasMove())return;
+    if(L.shake()){A.shake();grid.doShake(8);grid.float('SHAKE THE SHELVES',grid.gW/2,grid.gW/2,grid.cell*.55,'#fff3d6',1100);grid.spr.forEach(s=>{s.vy=-4;});await wait(520);if(L.hasMove())return;}
+    const rest=L.digRest();for(const f of rest){if(f.find)await onFind({find:f.find,kind:f.crate?'crate':'dust'});}updateHud();
+    if(L.status()==='play'&&!L.hasMove())L.moves=0;}
   async function afterMove(out){if(!L||!CO||CO.ending)return;G.st.maxChain=Math.max(G.st.maxChain,L.stats.maxChain);saveActive();updateHud();
-    if(out&&out.stuck&&L.status()==='play'){const rest=L.digRest();for(const f of rest){if(f.find)await onFind({find:f.find,kind:f.crate?'crate':'dust'});}updateHud();}
+    if(L.status()==='play')await unstick();
     const st=L.status();
     if(st==='play'){if(L.moves===3&&!CO.w3){CO.w3=1;tip('3 moves left. Make a special!');}return;}
     CO.ending=true;api.setBusy(true);
@@ -121,13 +125,13 @@ export function setup(api){
     P.countUps();await prm;await endClean();await afterUnit();}
   P.countUps=(salv)=>{document.querySelectorAll('.cu').forEach(el=>{const to=+el.dataset.to,t0=performance.now();const f=()=>{const k=Math.min(1,(performance.now()-t0)/900);el.textContent='+'+fmt(Math.round(to*k));if(k<1)requestAnimationFrame(f);};f();});};
   async function doOut(){A.bad&&A.bad();const left=L.need.pull-L.pulled,pct=L.pulled/L.need.pull;
-    const mercyOk=!CO.mercy&&pct>=.72;
-    const a=await modal(`<div class="eyebrow">OUT OF MOVES · ${Math.max(0,left)} PIECES SHORT</div><h2>So close!</h2><p>Only a fully sold-out unit earns a board roll.</p>
+    const mercyOk=!CO.mercy&&pct>=.72;const ms=[];if(left>0)ms.push(left+' pieces short');if(L.dug<L.need.dig)ms.push((L.need.dig-L.dug)+' treasure left');if(L.unlocked<L.need.unlock)ms.push((L.need.unlock-L.unlocked)+' lock'+(L.need.unlock-L.unlocked>1?'s':'')+' left');const miss=ms.join(' · ')||'almost';
+    const a=await modal(`<div class="eyebrow">OUT OF MOVES · ${miss}</div><h2>${pct>=.72?'So close!':'Out of moves.'}</h2><p>Only a fully sold-out unit earns a board roll.</p>
       ${mercyOk?`<div class="loot"><span class="emoji">⏱️</span><span class="desc">One more push<small>+3 free moves, once. You were close.</small></span><button class="primary" data-act="outA" data-a="push">+3 MOVES</button></div>`:''}
       <div class="loot"><span class="emoji">📦</span><span class="desc">Keep what you dug up<small>${L.finds.length} find${L.finds.length===1?'':'s'} + half salvage · <b>no roll</b></small></span><button class="secondary" data-act="outA" data-a="keep">Keep</button></div>
       <div class="loot"><span class="emoji">🔁</span><span class="desc">Try again free<small>same unit, fresh stuff. Your bid is never charged again.</small></span><button class="${mercyOk?'secondary':'primary'}" data-act="outA" data-a="retry">Retry</button></div>`,false);
-    if(a==='push'){CO.mercy=true;CO.ending=false;L.moves+=3;saveActive();updateHud();api.setBusy(false);A.coin();grid.float('+3 MOVES!',grid.gW/2,grid.gW/2,grid.cell*.8,'#9be27f',1200);return;}
-    if(a==='retry'){CO.ending=false;CO.attempt=(CO.attempt||0)+1;const def=unitDef(CO);CO.def=def;L=new Locker(def,def.seed*7+G.clean+CO.attempt*13,null);giveSpecials(L);S3.fillLocker(def.seed);await S3.enterLocker();grid.load(L,{});updateHud();saveActive();api.setBusy(false);return;}
+    if(a==='push'){CO.mercy=true;CO.ending=false;L.moves+=3;saveActive();updateHud();api.setBusy(false);A.coin();await unstick();if(L.status()!=='play'){CO.ending=false;await afterMove({});}grid.float('+3 MOVES!',grid.gW/2,grid.gW/2,grid.cell*.8,'#9be27f',1200);return;}
+    if(a==='retry'){CO.ending=false;CO.attempt=(CO.attempt||0)+1;const def=unitDef(CO);CO.def=def;L=new Locker(def,def.seed*7+G.clean+CO.attempt*13,null);giveSpecials(L);S3.fillLocker(def.seed);await S3.enterLocker();grid.load(L,{});updateHud();saveActive();api.setBusy(false);await unstick();return;}
     const partial=nice(PE.salvage*.25*L.salvage*raw());G.cash+=partial;G.earned+=partial;G.active=null;const loot=L.finds.filter(id=>id!=='oldsafe'&&id!=='lockbox');loot.forEach(id=>addToTruck(id,true));G.clean++;cupUnit();hud();$('cleanout').classList.add('hidden');
     await modal(`<div class="eyebrow">PARTLY UNLOADED · NO ROLL</div><h2>${esc(CO.def.name)}</h2>${loot.map(id=>`<div class="loot"><span class="emoji">${itemOf(id).emoji}</span><span class="desc">${itemOf(id).name}<small>into the truck</small></span><b>${fmt(valueOf(id))}</b></div>`).join('')}<div class="loot"><span class="emoji">🧹</span><span class="desc">Half salvage</span><b>+${fmt(partial)}</b></div><p class="note">${G.rolls?'You still have '+G.rolls+' roll'+(G.rolls>1?'s':'')+'.':'No rolls? The free Curb Pile always pays a roll when you sell it out.'}</p><button class="primary" data-act="closeModal">BACK TO THE BOARD</button>`,false);
     await endClean();await afterUnit();}

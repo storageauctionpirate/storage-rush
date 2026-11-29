@@ -13,7 +13,7 @@ if(OUT)fs.mkdirSync(OUT,{recursive:true});
  await p.click('[data-act=start]');
  const S=()=>p.evaluate(()=>BP.state());
  const click=async sel=>{global.LAST=sel;try{const h=await p.$(sel);if(h){await h.click();return true;}}catch(e){}return false;};
- const tapReveal=async()=>{await p.mouse.click(+W/2,+H/2);};
+ const tapReveal=async()=>{global.LAST='tapReveal';await p.mouse.click(+W/2,+H/2);};
  let steps=0,unitsDone=0,lastModalKey='',stuck=0;
  while(steps++<+MAX){
    let s;try{s=await S();}catch(e){break;}
@@ -34,17 +34,18 @@ if(OUT)fs.mkdirSync(OUT,{recursive:true});
      if(/NEGOTIATE/.test(t)){await click('[data-a=take]');await sleep(500);continue;}
      if(/RIVAL AUCTION/.test(t)&&/raises|folds/.test(t)){if(!(await click('[data-act=closeModal]')))await click('[data-a=fold]');await sleep(500);continue;}
      if(/SUNNYVALE CUP/.test(t)){mark('cupEnd');await snap('cup');await click('[data-act=closeModal]');await sleep(500);continue;}
-     if(/Case Match|BONUS/.test(t)){await click('#close');await sleep(300);continue;}
-     if(/Lucky/.test(t)){await click('#close');await sleep(300);continue;}
+     if(/Case Match|BONUS/.test(t)){mark('cases');if(/COLLECT/.test(t)&&await click('#modalBody .primary')){await sleep(600);continue;}if(!(await click('[data-act=case]:not([disabled])'))){if(!(await click('[data-act=closeModal]')))await click('#close');}await sleep(750);continue;}
+     if(/Lucky/.test(t)){mark('slot');if(stuck>3){await click('#close');}else if(!(await click('[data-act=spin]:not([disabled])')))await click('#close');await sleep(900);continue;}
      if(await click('[data-act=closeModal]')||await click('#modalBody .primary')||await click('#modalBody button')||await click('#close')){await sleep(500);continue;}
      await sleep(300);continue;}
    if(s.clean){
      if(s.gridBusy||s.status!=='play'){await sleep(400);continue;}
+     if(!(await p.evaluate(()=>{const c=document.getElementById('cleanout');return !c.classList.contains('hidden')&&c.getBoundingClientRect().height>50;}))){await sleep(300);continue;}
      if(!ev.unit0Shot){ev.unit0Shot=1;await sleep(3000);await snap('02-unit1-hint');}
      const bm=await p.evaluate(()=>BP.bestMove());if(!bm){await sleep(500);continue;}
      // human-ish: prefer the hinted opening on unit 1
      const a=await p.evaluate(a=>BP.cellXY(a[0],a[1]),bm.a),c=await p.evaluate(a=>BP.cellXY(a[0],a[1]),bm.b);
-     await p.mouse.click(a.x,a.y);await sleep(60);await p.mouse.click(c.x,c.y);await sleep(250);
+     global.LAST='cell '+JSON.stringify([a,c]);await p.mouse.click(a.x,a.y);await sleep(60);await p.mouse.click(c.x,c.y);await sleep(250);
      const s2=await S();if(s2.stats&&s2.stats.specials>0){mark('special');await snap('special-made-u'+s2.G.unit);}
      if(s2.stats&&s2.stats.maxChain>=3){mark('chain3');await snap('chain-u'+s2.G.unit);}
      if(s2.stats&&s2.stats.combos>0){mark('combo');await snap('combo');}

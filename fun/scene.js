@@ -189,7 +189,7 @@ export function movePirate(from,steps,onStep){let i=0;const n=spaces.length;
 export function placePirate(i){pirate.position.copy(spacePos(i));}
 
 // ---------- the locker interior (empties as you match) ----------
-const LP=new THREE.Vector3(60,0,60);let lockerProps=[],lockerRemoved=0,lockerDoor,lockerBeam;
+const LP=new THREE.Vector3(60,0,60);let lockerProps=[],lockerList=[],lockerTreasure=[],lockerQueue=0,lockerDraining=false,lockerRemoved=0,lockerDoor,lockerBeam;
 function propMesh(kind,c){const g=new THREE.Group(),cb=mat(c,{map:noiseTex('#'+c.toString(16).padStart(6,'0'),['#5f3e22','#e4c08b'],120,64)});
   if(kind==='box'){box(.95,.75,.8,cb,0,.38,0,g);box(.98,.06,.12,mat(0xd9c49b),0,.76,0,g);}
   else if(kind==='crate'){box(.9,.9,.9,mat(0x9b6435),0,.45,0,g);[-.3,0,.3].forEach(y=>box(.94,.08,.94,mat(0x7a4b28),0,.45+y,0,g));}
@@ -206,26 +206,48 @@ function buildLocker(){locker=new THREE.Group();locker.position.copy(LP);scene.a
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(6,6),mat(0xb59a78,{map:noiseTex('#b59a78',['#8f7658','#cdb391'],700)}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;locker.add(floor);
   const back=new THREE.Mesh(new THREE.PlaneGeometry(6,4),wm);back.position.set(0,2,-3);locker.add(back);
   [-3,3].forEach(x=>{const s=new THREE.Mesh(new THREE.PlaneGeometry(6,4),wm);s.position.set(x,2,0);s.rotation.y=Math.PI/2;locker.add(s);});
-  const ceil=new THREE.Mesh(new THREE.PlaneGeometry(6,6),mat(0xc9ab7e));ceil.rotation.x=Math.PI/2;ceil.position.y=4;locker.add(ceil);
+  const ceil=new THREE.Mesh(new THREE.PlaneGeometry(6,6),mat(0xc9ab7e));ceil.rotation.x=Math.PI/2;ceil.position.y=4;ceil.visible=false;locker.add(ceil);
   const frame=mat(0xe9792f,{metalness:.3,roughness:.5});box(6.4,.4,.3,frame,0,4,3,locker);box(.3,4,.3,frame,-3.1,2,3,locker);box(.3,4,.3,frame,3.1,2,3,locker);
   const dt=canvasTex(128,128,(c,w,h)=>{c.fillStyle='#e97a32';c.fillRect(0,0,w,h);for(let y=0;y<h;y+=9){c.fillStyle='#c35f24';c.fillRect(0,y,w,2);c.fillStyle='#ff9d55';c.fillRect(0,y+2,w,1);}});
   lockerDoor=new THREE.Mesh(new THREE.PlaneGeometry(6,4),mat(0xffffff,{map:dt,metalness:.2,roughness:.5,side:THREE.DoubleSide}));lockerDoor.position.set(0,2,3.05);locker.add(lockerDoor);
   const bulbL=new THREE.PointLight(0xffc27a,30,13,1.6);bulbL.position.set(0,3.6,0);locker.add(bulbL);sph(.12,new THREE.MeshStandardMaterial({color:0xfff2c0,emissive:0xffd27a,emissiveIntensity:3}),0,3.75,0,locker,10);
   lockerBeam=new THREE.Mesh(new THREE.ConeGeometry(2.2,4,24,1,true),new THREE.MeshBasicMaterial({color:0xffe6b0,transparent:true,opacity:.08,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide}));lockerBeam.position.set(0,1.9,0);locker.add(lockerBeam);
 }
-export function fillLocker(seed=1){lockerProps.forEach(p=>{if(p.parent)drop(p.parent,p);});lockerProps=[];lockerRemoved=0;let s=seed>>>0||1;const r=()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;};
+export function fillLocker(seed=1,nTreasure=0){lockerList.forEach(o=>{if(o.m.parent)drop(o.m.parent,o.m);});lockerTreasure.forEach(t=>{if(t.g.parent)drop(t.g.parent,t.g);if(t.glow.parent)t.glow.parent.remove(t.glow);});lockerProps=[];lockerList=[];lockerTreasure=[];lockerRemoved=0;lockerQueue=0;let s=seed>>>0||1;const r=()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;};
   const kinds=['box','box','crate','tote','box','lamp','chair','tv','rug','bike','box','tote'],cols=[0xc79a62,0xb68350,0xd8b37a,0x5e8fbf,0x7fae6a,0xc5523e];
-  const out=[];for(let row=0;row<4;row++){const z=-2.3+row*1.15;for(let col=0;col<5;col++){const x=-2.2+col*1.1+(r()-.5)*.2;const stack=row===3?1:1+Math.floor(r()*2.4);
-    let y=0;for(let k=0;k<stack;k++){const kind=k>0?(r()<.6?'box':'tote'):kinds[Math.floor(r()*kinds.length)];const P=lockerProp(kind,cols[Math.floor(r()*cols.length)]),m=P.m;m.position.set(x,y,z+(r()-.5)*.2);m.rotation.y=(r()-.5)*.5;locker.add(m);out.push({m,z,k});y+=P.h;if(y>2.2)break;}}}
-  // remove from the front first, top of each stack first
-  lockerProps=out.sort((a,b)=>(b.z-a.z)||(b.k-a.k)).map(o=>o.m);lockerDoor.position.y=2;return lockerProps.length;}
-export function enterLocker(){camState.mode='locker';const portrait=W<H;camState.tPos.copy(LP).add(new THREE.Vector3(0,portrait?2.7:2.8,portrait?10.5:8.4));camState.tLook.copy(LP).add(new THREE.Vector3(0,portrait?.1:1.5,-1));camState.k=4.5;
-  return tween(700,()=>{}).then(()=>tween(900,t=>{lockerDoor.position.y=2+ease(t)*3.9;})).then(()=>dust(LP.clone().add(new THREE.Vector3(0,1,2.5)),24,2.5));}
-export function setLockerProgress(p){const target=Math.round(Math.min(1,p)*lockerProps.length);while(lockerRemoved<target){const m=lockerProps[lockerRemoved++];flyOut(m,lockerRemoved);} }
-function flyOut(m,i){const s=m.position.clone(),side=i%2?1:-1,e=new THREE.Vector3(side*3.5,2.5,6.5);tween(520,t=>{const k=ease(t);m.position.lerpVectors(s,e,k);m.position.y+=Math.sin(t*Math.PI)*1.2;m.rotation.x=t*2.5*side;m.scale.setScalar(1-k*.7);})
-  .then(()=>{m.visible=false;});if(i%3===0){const wp=locker.localToWorld(s.clone());dust(wp,4,.5);}}
-export function lockerDone(){const wp=LP.clone().add(new THREE.Vector3(0,1.4,-1));coinBurst(wp,34);setLockerProgress(1);}
-export function exitLocker(){return tween(500,t=>{lockerDoor.position.y=5.9-ease(t)*3.9;});}
+  const out=[];for(let row=0;row<5;row++){const z=-2.3+row*.95;for(let col=0;col<6;col++){const x=-2.35+col*.94+(r()-.5)*.16;const stack=row===4?1:1+Math.floor(r()*2.4);
+    let y=0;for(let k=0;k<stack;k++){const kind=k>0?(r()<.6?'box':'tote'):kinds[Math.floor(r()*kinds.length)];const P=lockerProp(kind,cols[Math.floor(r()*cols.length)]),m=P.m;m.position.set(x,y,z+(r()-.5)*.2);m.rotation.y=(r()-.5)*.5;locker.add(m);out.push({m,x,z,k,y,gone:false});y+=P.h;if(y>2.2)break;}}}
+  // the pile comes apart from the front, tops of stacks first, one piece at a time
+  lockerList=out.sort((a,b)=>(b.z-a.z)||(b.k-a.k));lockerProps=lockerList.map(o=>o.m);lockerDoor.position.y=2;
+  // hidden treasure: a glowing gold chest tucked behind the back row. It leaks light through the pile and shows only when the pieces in front are gone.
+  for(let i=0;i<nTreasure;i++){const x=nTreasure===1?.3:-1.7+i*(3.4/(nTreasure-1));const g=new THREE.Group();const gold=mat(0xffc93a,{metalness:.7,roughness:.3,emissive:0x8a5a00,emissiveIntensity:.7});
+    box(.8,.46,.55,mat(0x7a4a22),0,.23,0,g);box(.84,.1,.58,gold,0,.5,0,g);box(.1,.5,.58,gold,-.28,.25,0,g);box(.1,.5,.58,gold,.28,.25,0,g);sph(.07,gold,0,.36,.3,g,8);g.position.set(x,0,-2.7);locker.add(g);
+    const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex(),color:0xffd36b,transparent:true,opacity:.5,blending:THREE.AdditiveBlending,depthTest:false,depthWrite:false}));glow.scale.set(2.6,2.6,1);glow.position.set(x,1.1,-2.4);glow.renderOrder=20;locker.add(glow);
+    const T={g,glow,x,z:-2.7,done:false};lockerTreasure.push(T);tween(120000,()=>{if(T.done)return;glow.material.opacity=.32+.22*Math.sin(performance.now()/230+i*2);});}
+  return lockerProps.length;}
+let glowT=null;function glowTex(){if(glowT)return glowT;glowT=canvasTex(64,64,(c,w,h)=>{const g=c.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);g.addColorStop(0,'rgba(255,240,170,1)');g.addColorStop(.35,'rgba(255,200,70,.55)');g.addColorStop(1,'rgba(255,180,40,0)');c.fillStyle=g;c.fillRect(0,0,w,h);});return glowT;}
+export function enterLocker(){camState.mode='locker';const portrait=W<H;camState.tPos.copy(LP).add(new THREE.Vector3(0,portrait?6:3.4,portrait?11.5:8.4));camState.tLook.copy(LP).add(new THREE.Vector3(0,portrait?(H<760?-5.2:-3.2):1.2,-.8));camState.k=4.5;
+  return tween(700,()=>{}).then(()=>tween(900,t=>{lockerDoor.position.y=2+ease(t)*9;})).then(()=>dust(LP.clone().add(new THREE.Vector3(0,1,2.5)),24,2.5));}
+export function lockerLeft(){return lockerList.filter(o=>!o.gone).length+(lockerQueue>0?0:0);}
+export function lockerTotal(){return lockerList.length;}
+export function lockerState(){return {total:lockerList.length,left:lockerLeft(),queued:lockerQueue,treasures:lockerTreasure.map(t=>t.done)};}
+// one-by-one removal: every call queues pieces; they leave the unit ~90ms apart (faster for big combos)
+export function unload(n){lockerQueue+=Math.max(0,n|0);if(!lockerDraining)drainLocker();}
+export function unloadTo(frac){const total=lockerList.length,goneN=total-lockerLeft(),want=Math.round(Math.min(1,frac)*total);if(want>goneN+lockerQueue)unload(want-goneN-lockerQueue);}
+export function unloadAll(){unload(lockerLeft());}
+function drainLocker(){lockerDraining=true;const step=()=>{if(lockerQueue<=0){lockerDraining=false;return;}const o=lockerList.find(q=>!q.gone);if(!o){lockerQueue=0;lockerDraining=false;return;}lockerQueue--;o.gone=true;lockerRemoved++;flyOut(o.m,lockerRemoved);setTimeout(step,lockerQueue>8?40:lockerQueue>3?65:100);};step();}
+export function setLockerProgress(p){unloadTo(p);}
+function flyOut(m,i){const s=m.position.clone(),side=i%2?1:-1,e=new THREE.Vector3(side*3.2,2.7,6.5);tween(560,t=>{const k=ease(t);m.position.lerpVectors(s,e,k);m.position.y+=Math.sin(t*Math.PI)*1.4;m.rotation.x=t*2.5*side;m.rotation.z=t*1.2*side;m.scale.setScalar(1-k*.75);})
+  .then(()=>{m.visible=false;});if(i%2===0){const wp=locker.localToWorld(s.clone());dust(wp,5,.6);}}
+// treasure discovery: pieces in front fly away, the chest rises, spins and flares before the card appears
+export function treasureCount(){return lockerTreasure.length;}
+export function revealTreasure(i){const T=lockerTreasure.find(t=>!t.done);if(!T)return Promise.resolve();T.done=true;
+  const wp=locker.localToWorld(new THREE.Vector3(T.x,1.1,T.z));
+  // the chest bursts up through the pile, spinning, with a flare; nearby pieces get knocked aside
+  let n=0;lockerList.forEach(o=>{if(!o.gone&&n<3&&Math.abs(o.x-T.x)<.7&&o.z>T.z&&o.z<T.z+1.4){o.gone=true;lockerRemoved++;setTimeout(()=>flyOut(o.m,lockerRemoved),n*90);n++;}});
+  return new Promise(res=>{coinBurst(wp,26,0xffd24a);dust(wp,10,1.4);const y0=T.g.position.y;tween(1000,t=>{const k=ease(t);T.g.position.y=y0+k*1.8;T.g.position.z=-2.7+k*3.4;T.g.rotation.y=k*Math.PI*2.5;T.g.scale.setScalar(1+k*.9);T.glow.position.set(T.x,1.1+k*1.8,-2.4+k*3.4);T.glow.scale.setScalar(2.6+k*4);T.glow.material.opacity=.95*(1-k*.4);}).then(()=>{T.g.visible=false;T.glow.visible=false;});setTimeout(res,620);});}
+export function lockerDone(){const wp=LP.clone().add(new THREE.Vector3(0,1.4,-1));coinBurst(wp,34);unloadAll();lockerTreasure.forEach(t=>{if(!t.done){t.done=true;t.g.visible=false;t.glow.visible=false;}});}
+export function exitLocker(){return tween(500,t=>{lockerDoor.position.y=11-ease(t)*9;});}
 
 // ---------- particles ----------
 const coinGeo=new THREE.CylinderGeometry(.13,.13,.04,12),coinMat=new THREE.MeshStandardMaterial({color:0xffcc4d,metalness:.85,roughness:.25,emissive:0x5a3c00});
@@ -239,6 +261,7 @@ export function cheer(){const b=pirate.userData.body;return tween(500,t=>{b.posi
 
 // ---------- camera ----------
 export function focus(p,o={}){camState.mode='point';const d=o.dist||10,h=o.h||7.5;camState.tLook.copy(p).add(new THREE.Vector3(0,.6,0));camState.tPos.copy(p).add(new THREE.Vector3(0,h,d));camState.k=o.k||3;}
+export function snapCam(){camState.pos.copy(camState.tPos);camState.look.copy(camState.tLook);}
 export function followPirate(){camState.mode='follow';camState.k=3;}
 export function overview(){camState.mode='overview';camState.tPos.set(0,W<H?36:26,W<H?27:24);camState.tLook.set(0,0,0);camState.k=1.6;}
 export function earlFocus(){focus(earl.position,{dist:6.5,h:3.8});}
@@ -246,7 +269,6 @@ export function worldToScreen(v){const p=v.clone().project(camera);return {x:(p.
 export function pirateScreen(){return worldToScreen(pirate.position.clone().add(new THREE.Vector3(0,2.6,0)));}
 function updateCam(dt){if(camState.mode==='follow'){const p=pirate.position,portrait=W<H;camState.tLook.set(p.x,0,p.z+(portrait?.7:0));camState.tPos.set(p.x,portrait?13.5:10,p.z+(portrait?13.5:12));}
   const k=1-Math.exp(-camState.k*dt);camState.pos.lerp(camState.tPos,k);camState.look.lerp(camState.tLook,k);camera.position.copy(camState.pos);camera.lookAt(camState.look);}
-export function snapCam(){camState.pos.copy(camState.tPos);camState.look.copy(camState.tLook);}
 
 function loop(){const now=performance.now(),dtMs=now-perf.last;perf.last=now;perf.frames[perf.fi]=dtMs;perf.fi=(perf.fi+1)%perf.frames.length;perf.n++;const dt=Math.min(.05,dtMs/1000),time=clock.getElapsedTime();DICE.stepDice(dt);for(const mx of mixers)mx.update(dt);
   for(let i=anims.length-1;i>=0;i--){const a=anims[i],t=Math.min(1,(now-a.t0)/a.dur);a.fn(t);if(t>=1){anims.splice(i,1);a.res();}}

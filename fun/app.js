@@ -256,6 +256,6 @@ window.BP={state:()=>{const st=P.state(),L=st.L;return {G:JSON.parse(JSON.string
   perf:()=>{const f=[],cpu=[],Pf=S3.perf,n=Math.min(Pf.n,600);for(let i=n;i>=1;i--){const k=(Pf.fi-i+600)%600;f.push(Pf.frames[k]);cpu.push(Pf.cpu[k]);}return {readyMs:readyAt,moduleStartMs:T0,total:Pf.n,frames:f,cpu,lat:LAT.slice(),info:S3.info(),heap:performance.memory?performance.memory.usedJSHeapSize:null};},
   dice:()=>S3.diceInfo(),models:()=>({...S3.modelState}),tune:()=>({PE,REGEN:G.regen,shop:id=>shopFor(id)}),shopFor:id=>shopFor(id),
   bestMove:()=>{const L=P.state().L;return L&&L.bestMove();},cellXY:(r,c)=>{const g=P.state().grid,b=g.cv.getBoundingClientRect();return {x:b.left+(c+.5)*g.cell,y:b.top+(r+.5)*g.cell};},
-  safe:()=>P.safe,
+  safe:()=>P.safe,unit:()=>P.unit(),snapCam:()=>S3.snapCam(),
   debug:DEBUG?{set:(o)=>{Object.assign(G,o);hud();P.tray();},win:()=>P.debugWin(),land:()=>land(),panel:boardPanel,focusTruck:()=>{const t=S3.truckPos();const port=innerWidth<innerHeight;S3.focus(t,{dist:port?12:9,h:port?7:5.5});},deck:()=>caseDeck&&caseDeck.map(c=>({e:c.e,l:c.l,won:!!c.won})),
     find:(id)=>P.debugFind(id),banner:(a,b)=>P.banner(a,b),chain:(n)=>P.debugChain(n)}:null};

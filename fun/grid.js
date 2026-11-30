@@ -50,6 +50,8 @@ export class Grid{
     const big=ev.cleared.length>=6;
     ev.cleared.forEach(c=>{const s=this.spr.get(c.tile.id);const x=s?s.x:c.c,y=s?s.y:c.r;this.dying.push({t:c.tile.t,x,y,t0:now+(c.src==='blast'?30:0),sp:c.tile.sp,k:c.tile.k});this.spr.delete(c.tile.id);
       const p={x:(x+.5)*cs,y:(y+.5)*cs};this.burst(p.x,p.y,chain>=3?6:3,[PAL[c.tile.t]||'#fff',"#fff3d6"],.6+chain*.1,.8);cx+=p.x;cy+=p.y;});
+    if(this.h.fly)this.h.fly(ev.cleared.map(c=>{const s=this.dying.find(d=>d&&0);return {t:c.tile.t,x:c.c,y:c.r};}));
+    if(this.h.stepped)this.h.stepped(ev,chain);
     if(ev.cleared.length){const mult=Math.min(chain,5);L.salvage+=ev.cleared.reduce((s,c)=>s+(c.tile.t===L.def.hot?3:1),0)*mult;}
     ev.webs.forEach(w=>{A.web();const p=this.centre([w.r,w.c]);this.burst(p.x,p.y,8,['#ffffff','#dfe8ee'],.6);this.ring(p.x,p.y,cs*.8,'#ffffff');});
     ev.hits.forEach(h=>{this.wob.set(h.tile.id,performance.now());if(h.kind==='crate')A.crate(h.hp);else A.tape();const p=this.centre([h.r,h.c]);this.burst(p.x,p.y,5,h.kind==='crate'?['#6b3f1e','#2b2623']:['#cf9a5d','#f1e2b0'],.7);});

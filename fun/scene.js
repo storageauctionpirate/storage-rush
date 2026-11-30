@@ -235,9 +235,11 @@ export function lockerState(){return {total:lockerList.length,left:lockerLeft(),
 export function unload(n){lockerQueue+=Math.max(0,n|0);if(!lockerDraining)drainLocker();}
 export function unloadTo(frac){const total=lockerList.length,goneN=total-lockerLeft(),want=Math.round(Math.min(1,frac)*total);if(want>goneN+lockerQueue)unload(want-goneN-lockerQueue);}
 export function unloadAll(){unload(lockerLeft());}
-function drainLocker(){lockerDraining=true;const step=()=>{if(lockerQueue<=0){lockerDraining=false;return;}const o=lockerList.find(q=>!q.gone);if(!o){lockerQueue=0;lockerDraining=false;return;}lockerQueue--;o.gone=true;lockerRemoved++;flyOut(o.m,lockerRemoved);setTimeout(step,lockerQueue>8?40:lockerQueue>3?65:100);};step();}
+let propHook=null;export function setPropHook(f){propHook=f;}
+// the bigger the haul, the faster and louder the pieces leave, one after another
+function drainLocker(){lockerDraining=true;const step=()=>{if(lockerQueue<=0){lockerDraining=false;if(propHook)propHook(0,0);return;}const o=lockerList.find(q=>!q.gone);if(!o){lockerQueue=0;lockerDraining=false;return;}const q0=lockerQueue;lockerQueue--;o.gone=true;lockerRemoved++;flyOut(o.m,lockerRemoved,q0>12?340:q0>6?420:560);if(propHook)propHook(lockerRemoved,lockerQueue);setTimeout(step,q0>14?34:q0>8?46:q0>3?70:100);};step();}
 export function setLockerProgress(p){unloadTo(p);}
-function flyOut(m,i){const s=m.position.clone(),side=i%2?1:-1,e=new THREE.Vector3(side*3.2,2.7,6.5);tween(560,t=>{const k=ease(t);m.position.lerpVectors(s,e,k);m.position.y+=Math.sin(t*Math.PI)*1.4;m.rotation.x=t*2.5*side;m.rotation.z=t*1.2*side;m.scale.setScalar(1-k*.75);})
+function flyOut(m,i,dur=560){const s=m.position.clone(),side=i%2?1:-1,e=new THREE.Vector3(side*3.2,2.7,6.5);tween(dur,t=>{const k=ease(t);m.position.lerpVectors(s,e,k);m.position.y+=Math.sin(t*Math.PI)*1.4;m.rotation.x=t*2.5*side;m.rotation.z=t*1.2*side;m.scale.setScalar(1-k*.75);})
   .then(()=>{m.visible=false;});if(i%2===0){const wp=locker.localToWorld(s.clone());dust(wp,5,.6);}}
 // treasure discovery: pieces in front fly away, the chest rises, spins and flares before the card appears
 export function treasureCount(){return lockerTreasure.length;}

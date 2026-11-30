@@ -18,5 +18,5 @@ const [,,W='390',H='844',OUT='/tmp/unload']=process.argv;const sleep=ms=>new Pro
  // summary modal appears after the finale; unit must be empty by then
  await p.waitForFunction(()=>BP.state().modal,{timeout:90000}).catch(()=>{});await sleep(800);u=await U();n++;rows.push({move:'clear',...u});await shot('-clear');
  console.log(rows.map(r=>`move ${r.move}: props ${r.left}/${r.total} queued ${r.queued} pieces ${r.pieces} pulled ${r.pulled}/${r.need}`).join('\n'));
- {const L=rows.map(r=>r.left),T=rows[0].total;let md=0;for(let i=1;i<L.length;i++)md=Math.max(md,L[i-1]-L[i]);console.log('max single-step drop',md,'of',T,(100*md/T).toFixed(1)+'%',md/T<=.2?'PASS':'FAIL','; strictly dropping every match:',L.slice(0,-1).every((v,i)=>i===0||v<L[i-1])&&L[L.length-1]===0?'yes':'NO');}
+ {const L=rows.map(r=>r.left),T=rows[0].total;let md=0;for(let i=1;i<L.length;i++)md=Math.max(md,L[i-1]-L[i]);console.log('max single-step drop',md,'of',T,(100*md/T).toFixed(1)+'%','(no cap: big combos pull a lot by design)','; strictly dropping every match:',L.slice(0,-1).every((v,i)=>i===0||v<L[i-1])&&L[L.length-1]===0?'yes':'NO');}
  fs.writeFileSync(path.join(OUT,`${W}x${H}-unload.json`),JSON.stringify(rows,null,1));console.log('errs',errs.length,JSON.stringify(errs.slice(0,4)));await b.close();})().catch(e=>{console.error(e);process.exit(1);});

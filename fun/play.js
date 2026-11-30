@@ -95,7 +95,7 @@ export function setup(api){
     if(window.SFX&&SFX.music)try{SFX.music('unit');}catch(e){}
     label(resume?'RESUMED · YOUR BID IS SAFE':'UNLOADING · UNIT '+(G.unit+1),def.name.toUpperCase(),def.blurb);await S3.enterLocker();
     lbl.textContent=o.title;$('cleanout').classList.remove('hidden');
-    if(!grid){grid=new Grid($('grid'),IMG,{reveal:onFind,progress:updateHud,stepped:unloadStep,fly:flyPieces,after:afterMove,bigChain:ch=>{G.st.maxChain=Math.max(G.st.maxChain,ch);}});addEventListener('resize',()=>{if(!$('cleanout').classList.contains('hidden')){grid.layout();}});}
+    if(!grid){grid=new Grid($('grid'),IMG,{reveal:onFind,progress:updateHud,stepped:unloadStep,moved:()=>{moveProps=0;movePieces=0;},fly:flyPieces,after:afterMove,bigChain:ch=>{G.st.maxChain=Math.max(G.st.maxChain,ch);}});addEventListener('resize',()=>{if(!$('cleanout').classList.contains('hidden')){grid.layout();}});}
     grid.load(L,{hint:(!resume&&def.hint&&G.clean===0)?def.hint:null});updateHud();
     $('gridTip').textContent=def.hint?'Swap the glowing pieces to make FOUR in a row!':'Swap neighbors to match 3. Four makes a Hand Truck.';
     if(resume)toast('Welcome back! '+L.moves+' moves left.',1800);
@@ -104,7 +104,15 @@ export function setup(api){
   let haul=0;
   function unloadStep(ev){if(!L)return;const st=S3.lockerState(),total=st.total;if(!total)return;const frac=Math.min(1,L.pulled/L.need.pull);
     let want=Math.round(frac*total),have=total-st.left+st.queued,add=want-have;const any=ev.cleared.length+ev.broken.length>0;
-    if(any)add=Math.max(add,1+Math.floor(ev.cleared.length/6));const leftN=total-have;if(!L.goalsMet())add=Math.min(add,Math.ceil(leftN/2));const room=leftN-(L.goalsMet()?0:1);add=Math.min(add,Math.max(0,room));if(add>0)S3.unload(add);}
+    if(any)add=Math.max(add,1+Math.floor(ev.cleared.length/6));const leftN=total-have;const room=leftN-(L.goalsMet()?0:1);add=Math.min(add,Math.max(0,room));if(add>0)S3.unload(add);haulMark(Math.max(0,add),ev.cleared.length);}
+  // ---- hauls: how much one move pulls out, with records ----
+  let moveProps=0,movePieces=0,seq=0;const HAUL=[[20,'MOTHERLOAD!'],[12,'TRUCKLOAD!'],[6,'BIG HAUL!']];
+  S3.setPropHook((n,q)=>{if(!q){seq=0;return;}seq++;A.tick(Math.min(11,Math.floor(seq/2)));if(seq%5===0)A.coin();});
+  function haulMark(add,pieces){const before=moveProps;moveProps+=add;movePieces+=pieces;for(const [n,t] of HAUL){if(before<n&&moveProps>=n){if(grid)grid.float(t,grid.gW/2,grid.gW*.35,grid.cell*(n>=20?1.3:1.05),n>=20?'#ff5e3a':'#ffd36b',1300);if(n>=12){A.combo&&A.combo();grid&&grid.doShake&&grid.doShake(n>=20?18:10);}break;}}}
+  function haulRecord(){G.rec=G.rec||{props:0,pieces:0,chain:0};let hit='';if(moveProps>=6&&moveProps>G.rec.props){const had=G.rec.props>0;G.rec.props=moveProps;if(had)hit='most props pulled in one move: '+moveProps;}
+    if(movePieces>G.rec.pieces){const had=G.rec.pieces>=8;G.rec.pieces=movePieces;if(had&&movePieces>=12&&!hit)hit='biggest combo: '+movePieces+' pieces';}
+    if(L&&L.stats.maxChain>G.rec.chain){G.rec.chain=L.stats.maxChain;}
+    if(hit){setTimeout(()=>banner('NEW RECORD!',hit,2000),500);A.rank&&A.rank(true);}}
   const fcv=$('fly'),fx=fcv.getContext('2d'),flies=[];let flyRaf=0;
   function flyPieces(list){const g=grid.cv.getBoundingClientRect(),cs=grid.cell,t=$('cartChip').getBoundingClientRect();if(fcv.width!==innerWidth){fcv.width=innerWidth;fcv.height=innerHeight;}
     const tx=t.left+t.width/2,ty=t.top+t.height/2,now=performance.now();list.slice(0,16).forEach((o,i)=>{flies.push({img:IMG[o.t<0?0:o.t],x:g.left+(o.x+.5)*cs,y:g.top+(o.y+.5)*cs,tx,ty,t0:now+i*28,dur:520+Math.random()*120,s:cs*.8});});if(!flyRaf)flyRaf=requestAnimationFrame(flyLoop);}
@@ -116,7 +124,7 @@ export function setup(api){
     if(L.shake()){A.shake();grid.doShake(8);grid.float('SHAKE THE SHELVES',grid.gW/2,grid.gW/2,grid.cell*.55,'#fff3d6',1100);grid.spr.forEach(s=>{s.vy=-4;});await wait(520);if(L.hasMove())return;}
     const rest=L.digRest();for(const f of rest){if(f.find)await onFind({find:f.find,kind:f.crate?'crate':'dust'});}updateHud();
     if(L.status()==='play'&&!L.hasMove())L.moves=0;}
-  async function afterMove(out){if(!L||!CO||CO.ending)return;G.st.maxChain=Math.max(G.st.maxChain,L.stats.maxChain);saveActive();updateHud();
+  async function afterMove(out){if(!L||!CO||CO.ending)return;G.st.maxChain=Math.max(G.st.maxChain,L.stats.maxChain);haulRecord();saveActive();updateHud();
     if(L.status()==='play')await unstick();
     const st=L.status();
     if(st==='play'){if(L.moves===3&&!CO.w3){CO.w3=1;tip('3 moves left. Make a special!');}return;}
@@ -175,7 +183,7 @@ export function setup(api){
     const ms=CUP_MS.map(m=>`<span class="${G.cup.claimed.includes(m.p)?'got':G.cup.pts>=m.p?'got':''}">${m.p}: ${m.t}</span>`).join('');
     await modal(`<div class="eyebrow">SUNNYVALE CUP ${G.cup.n} · ${G.cup.len-G.cup.units} UNITS LEFT</div><h2>You are #${r.rank}</h2>${rows}<div class="cupms">${ms}</div><p class="note">Points: each unit sold out, each treasure, chains, and stealing from rivals. Top 3 win prizes at the end. Local rivals, no real players.</p><button class="primary" data-act="closeModal">LET'S GO</button>`);}
   async function crewView(){const c=G.crew;const pr=modal(`<div class="eyebrow">CREW DIG · ${MATES.join(', ')}</div><h2>${c.n} of ${c.goal} dug</h2><div class="bar big"><i id="crewBar"></i></div><p>Every treasure you dig adds one. Your crew digs too. At ${c.goal}, the chest opens for everyone.</p><p class="note">The crew is simulated on this device. No real players, no purchases.</p><button class="primary" data-act="closeModal">NICE</button>`);$('crewBar').style.width=Math.round(c.n/c.goal*100)+'%';await pr;}
-  async function msView(){const rows=MS.map(m=>`<div class="loot ${G.ms[m.id]?'done':''}"><span class="emoji">${G.ms[m.id]?'✅':'⭐'}</span><span class="desc">${m.t}<small>${G.ms[m.id]?'done':Math.min(m.n,m.f())+'/'+m.n} · ${m.tx}</small></span></div>`).join('');await modal(`<div class="eyebrow">BUSINESS MILESTONES</div><h2>Grow the business</h2>${rows}<button class="primary" data-act="closeModal">OK</button>`);}
+  async function msView(){const rows=MS.map(m=>`<div class="loot ${G.ms[m.id]?'done':''}"><span class="emoji">${G.ms[m.id]?'✅':'⭐'}</span><span class="desc">${m.t}<small>${G.ms[m.id]?'done':Math.min(m.n,m.f())+'/'+m.n} · ${m.tx}</small></span></div>`).join('');const R=G.rec||{props:0,pieces:0,chain:0};const rec=`<div class="loot"><span class="desc">PERSONAL RECORDS<small>Most props pulled in one move: ${R.props} · Biggest combo: ${R.pieces} pieces · Longest chain: ${R.chain}</small></span></div>`;await modal(`<div class="eyebrow">BUSINESS MILESTONES</div><h2>Grow the business</h2>${rec}${rows}<button class="primary" data-act="closeModal">OK</button>`);}
   // ---------- milestones ----------
   const MS=[
     {id:'u1',t:'Unload your first unit',f:()=>G.clean,n:1,r:{cash:2},tx:'cash'},

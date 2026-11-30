@@ -8,7 +8,7 @@ export function mount(c){
   const stock=()=>{ready();if(G.cash<2000)G.cash=2000;while(G.truck.length<4){const id=byRar('common')||IT.CAT[0].id;G.truck.push(id);}hud();};
   const board=async i=>{ready();G.pos=i;S3.placePirate(i);S3.followPirate();S3.snapCam();await c.land();c.boardPanel();};
   const unit=async(kind,n,title)=>{ready();G.unit=n;G.L=Math.max(G.L,n+1);S3.followPirate();S3.snapCam();await P.cleanout({kind,price:0,title});c.boardPanel();};
-  const reveal=async r=>{ready();const id=byRar(r);if(id)await P.debugFind(id);};
+  const reveal=async r=>{ready();const id=byRar(r);if(id)await(r==='common'||r==='uncommon'?P.debugReveal(id):P.debugReveal(id));};
   const market=(set,kind,m,left)=>()=>{ready();P.startMarket(set,kind,m,left);};
   const J=[
     ['MINI-GAMES',[
@@ -28,7 +28,8 @@ export function mount(c){
       ['Market: collector weekend',market('*rare','weekend',2,4)],
       ['Milestone banner (next one)',()=>{ready();P.msFire();}],
       ['Collection complete (tools)',async()=>{ready();await P.collectionDone('tools');c.boardPanel();}]]],
-    ['TREASURE REVEALS',RAR.map(r=>[r[0].toUpperCase()+r.slice(1)+' find',async()=>{await reveal(r);}])],
+    ['TREASURE REVEALS (3D cinematic)',RAR.map(r=>[r[0].toUpperCase()+r.slice(1)+' find',async()=>{await reveal(r);}])],
+    ['MOMENT DIRECTOR',[2,3,4].map(t=>['Tier '+t+' demo ('+['','','nice','big','jackpot'][t]+')',async()=>{const M=await import('./moment.js');ready();M.begin(t);if(t>=3)c.S3.camShake(.3);setTimeout(()=>M.end(),2600);}]).concat([['Big haul callout (12 pieces)',()=>{ready();P.banner('BIG HAUL!','demo',1200);}]])],
     ['LOCKER TYPES',[
       ['Curb pile (free)',()=>unit('curb',0,'THE CURB PILE · FREE')],
       ['Small garage unit',()=>unit('small',G.unit,'DUSTY GARAGE UNIT')],

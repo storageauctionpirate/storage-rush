@@ -26,7 +26,10 @@ function sph(r,m,x=0,y=0,z=0,p,s=16){const g=new THREE.Mesh(new THREE.SphereGeom
 function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');draw(x,w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;}
 function noiseTex(base,spots,n=900,size=256){return canvasTex(size,size,(x,w,h)=>{x.fillStyle=base;x.fillRect(0,0,w,h);for(let i=0;i<n;i++){x.fillStyle=spots[i%spots.length];x.globalAlpha=.05+Math.random()*.12;const r=1+Math.random()*5;x.beginPath();x.arc(Math.random()*w,Math.random()*h,r,0,TAU);x.fill();}x.globalAlpha=1;});}
 function drop(parent,o){parent.remove(o);o.traverse(x=>{if(x.geometry&&x.geometry!==coinGeo&&x.geometry!==dustGeo&&!x.geometry.userData.keep)x.geometry.dispose();});}
-function tween(dur,fn){return new Promise(res=>anims.push({t0:performance.now(),dur,fn,res}));}
+let vt=0,tscale=1,shakeAmp=0;
+export function setTimeScale(f){tscale=f;}
+export function camShake(a){shakeAmp=Math.max(shakeAmp,a);}
+function tween(dur,fn){return new Promise(res=>anims.push({t0:vt,dur,fn,res}));}
 
 export function init(cv,opts={}){
   canvas=cv;const dpr=Math.min(window.devicePixelRatio||1,opts.maxDpr||2);
@@ -243,11 +246,47 @@ function flyOut(m,i,dur=560){const s=m.position.clone(),side=i%2?1:-1,e=new THRE
   .then(()=>{m.visible=false;});if(i%2===0){const wp=locker.localToWorld(s.clone());dust(wp,5,.6);}}
 // treasure discovery: pieces in front fly away, the chest rises, spins and flares before the card appears
 export function treasureCount(){return lockerTreasure.length;}
-export function revealTreasure(i){const T=lockerTreasure.find(t=>!t.done);if(!T)return Promise.resolve();T.done=true;
-  const wp=locker.localToWorld(new THREE.Vector3(T.x,1.1,T.z));
-  // the chest bursts up through the pile, spinning, with a flare; nearby pieces get knocked aside
-  let n=0;lockerList.forEach(o=>{if(!o.gone&&n<3&&Math.abs(o.x-T.x)<.7&&o.z>T.z&&o.z<T.z+1.4){o.gone=true;lockerRemoved++;setTimeout(()=>flyOut(o.m,lockerRemoved),n*90);n++;}});
-  return new Promise(res=>{coinBurst(wp,26,0xffd24a);dust(wp,10,1.4);const y0=T.g.position.y;tween(1000,t=>{const k=ease(t);T.g.position.y=y0+k*1.8;T.g.position.z=-2.7+k*3.4;T.g.rotation.y=k*Math.PI*2.5;T.g.scale.setScalar(1+k*.9);T.glow.position.set(T.x,1.1+k*1.8,-2.4+k*3.4);T.glow.scale.setScalar(2.6+k*4);T.glow.material.opacity=.95*(1-k*.4);}).then(()=>{T.g.visible=false;T.glow.visible=false;});setTimeout(res,620);});}
+let momentHook=null,revealSfx=null;export function setMomentHook(f,sfx){momentHook=f;revealSfx=sfx||null;}
+const V3=THREE.Vector3,RCOL={uncommon:0x7bd389,rare:0x4fc3f7,epic:0xc08cff,legendary:0xffcf44};
+let raysT=null;function raysTex(){if(raysT)return raysT;raysT=canvasTex(256,256,(c,w,h)=>{c.translate(w/2,h/2);for(let i=0;i<14;i++){c.rotate(Math.PI*2/14);const g=c.createLinearGradient(0,0,w/2,0);g.addColorStop(0,'rgba(255,255,255,.9)');g.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=g;c.beginPath();c.moveTo(0,-4);c.lineTo(w/2,-18);c.lineTo(w/2,18);c.lineTo(0,4);c.fill();}});return raysT;}
+// original procedural hero relics, one per rarity tier (no stock models)
+function relic(rar){const g=new THREE.Group(),col=RCOL[rar]||0xffcf44;
+  const metal=mat(0xdfe6ef,{metalness:.9,roughness:.22,emissive:col,emissiveIntensity:.3}),gold=mat(0xffc93a,{metalness:.85,roughness:.22,emissive:0x9a6400,emissiveIntensity:.7}),gem=mat(col,{metalness:.1,roughness:.08,emissive:col,emissiveIntensity:1});
+  const cyl=(r1,r2,h,m,y,seg=20)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,seg),m);o.position.y=y;o.castShadow=true;g.add(o);return o;};
+  if(rar==='rare'){cyl(.24,.3,.12,gold,.06);cyl(.06,.08,.3,gold,.27);cyl(.3,.12,.42,metal,.62);const t=new THREE.Mesh(new THREE.TorusGeometry(.2,.04,8,14,Math.PI),gold);t.position.set(.33,.62,0);t.rotation.z=-Math.PI/2;g.add(t);const t2=t.clone();t2.position.x=-.33;t2.rotation.z=Math.PI/2;g.add(t2);sph(.09,gem,0,.95,0,g,10);}
+  else if(rar==='epic'){cyl(.36,.4,.2,gold,.1,24);for(let i=0;i<7;i++){const a=i/7*Math.PI*2,c=new THREE.Mesh(new THREE.ConeGeometry(.1,.34,6),gold);c.position.set(Math.cos(a)*.34,.35,Math.sin(a)*.34);g.add(c);sph(.06,gem,Math.cos(a)*.34,.55,Math.sin(a)*.34,g,8);}sph(.12,gem,0,.12,.4,g,10);}
+  else{cyl(.34,.4,.16,gold,.08,24);cyl(.1,.16,.4,gold,.36);sph(.34,gold,0,.84,0,g,20);for(let i=0;i<8;i++){const a=i/8*Math.PI*2,c=new THREE.Mesh(new THREE.ConeGeometry(.07,.38,6),gem);c.position.set(Math.cos(a)*.46,.84,Math.sin(a)*.46);c.rotation.z=-Math.cos(a)*1.3;c.rotation.x=Math.sin(a)*1.3;g.add(c);}
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(.62,.025,8,40),gem);ring.position.y=.84;ring.rotation.x=Math.PI/2.4;g.add(ring);g.userData.ring=ring;sph(.12,gem,0,.84,.3,g,10);}
+  return g;}
+// treasure discovery. Common finds pop; rare, epic and legendary get a staged cinematic with camera, light, sound and slow motion.
+export async function revealTreasure(rar='common'){const T=lockerTreasure.find(t=>!t.done);if(!T)return;T.done=true;
+  const tier=rar==='legendary'?4:rar==='epic'?3:rar==='rare'?2:1,col=RCOL[rar]||0xffd24a,wait=ms=>tween(ms,()=>{});
+  const wp=locker.localToWorld(new V3(T.x,1.1,T.z)),base={pos:camState.tPos.clone(),look:camState.tLook.clone(),k:camState.k};
+  T.glow.material.color.setHex(col);
+  const knock=()=>{let n=0;const kmax=[0,3,4,6,8][tier];lockerList.forEach(o=>{if(!o.gone&&n<kmax&&Math.abs(o.x-T.x)<(.7+tier*.2)&&o.z>T.z&&o.z<T.z+1.4+tier*.2){o.gone=true;lockerRemoved++;setTimeout(()=>flyOut(o.m,lockerRemoved,420),n*(tier>=3?110:90));n++;}});};
+  if(tier===1){knock();coinBurst(wp,22,col);dust(wp,8,1.2);const y0=T.g.position.y;tween(900,t=>{const k=ease(t);T.g.position.y=y0+k*1.6;T.g.position.z=-2.7+k*3.2;T.g.rotation.y=k*Math.PI*2;T.g.scale.setScalar(1+k*.8);T.glow.position.set(T.x,1.1+k*1.6,-2.4+k*3.2);T.glow.scale.setScalar(2.6+k*3.5);T.glow.material.opacity=.9*(1-k*.4);}).then(()=>{T.g.visible=false;T.glow.visible=false;});await wait(560);return;}
+  if(momentHook)momentHook(tier,true);
+  const look=wp.clone().add(new V3(0,.5,0));
+  if(tier===4){camState.tPos.copy(base.pos).add(new V3(0,.6,4.5));camState.tLook.copy(wp);camState.k=2.2;setTimeScale(.55);await wait(650);if(revealSfx)revealSfx('silence');await wait(520);}
+  camState.tPos.copy(base.pos).lerp(wp.clone().add(new V3(0,tier===4?2:2.4,5.4)),[0,0,.25,.42,.55][tier]);camState.tLook.copy(look);camState.k=tier>=3?2.8:3.6;
+  await wait(tier>=3?520:300);
+  // light shaft (additive cone) and rays
+  const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.5,1.5+tier*.2,5,24,1,true),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));shaft.position.set(T.x,2.8,T.z+.2);locker.add(shaft);
+  let rays=null;if(tier>=3){rays=new THREE.Sprite(new THREE.SpriteMaterial({map:raysTex(),color:col,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthTest:false,depthWrite:false}));rays.scale.set(tier===4?11:8,tier===4?11:8,1);rays.position.set(T.x,1.9,T.z+1.4);rays.renderOrder=25;locker.add(rays);}
+  knock();if(revealSfx)revealSfx(tier===4?'boom':'burst');
+  if(tier>=3){setTimeScale(tier===4?.4:.5);setTimeout(()=>setTimeScale(1),tier===4?1900:1300);}
+  const lid=T.g.children[1],ly=lid.position.y,lz=lid.position.z,rl=relic(rar);rl.position.set(T.x,.6,T.z+.2);rl.scale.setScalar(.01);locker.add(rl);
+  coinBurst(wp,[0,22,34,48,90][tier],col);dust(wp,tier*6,1.6);if(tier>=3)camShake(tier===4?.5:.28);
+  const y0=T.g.position.y;
+  tween(1100,t=>{const k=ease(t);T.g.position.y=y0+k*.9;T.g.position.z=-2.7+k*2;lid.rotation.x=-k*1.15;lid.position.y=ly+k*.28;lid.position.z=lz-k*.3;T.glow.position.set(T.x,1.1+k*1.2,-2.4+k*2);T.glow.scale.setScalar(2.6+k*(1.2+tier*.5));T.glow.material.opacity=.45;shaft.material.opacity=.2*k*(tier>=3?1.1:.8);if(rays){rays.material.opacity=.3*k;rays.material.rotation=t*2.5;}});
+  await wait(420);
+  tween(1500,t=>{const k=ease(t);rl.scale.setScalar(.01+k*(1+tier*.18));rl.position.set(T.x,.7+k*(1.5+tier*.15),T.z+.2+k*2);rl.rotation.y=t*Math.PI*(2+tier);if(rl.userData.ring)rl.userData.ring.rotation.z=t*9;if(rays)rays.material.rotation=1+t*3;});
+  await wait(tier===2?900:tier===3?1500:2000);
+  // let the card come in, then tidy the scene up
+  const done=()=>{[T.g,T.glow,shaft,rl].forEach(o=>o.visible=false);if(rays)rays.visible=false;};
+  camState.tPos.copy(base.pos);camState.tLook.copy(base.look);camState.k=base.k;
+  tween(500,t=>{shaft.material.opacity=Math.max(0,.2*(1-t));if(rays)rays.material.opacity=.3*(1-t);}).then(done);
+  if(momentHook)setTimeout(()=>momentHook(tier,false),700);}
 export function lockerDone(){const wp=LP.clone().add(new THREE.Vector3(0,1.4,-1));coinBurst(wp,34);unloadAll();lockerTreasure.forEach(t=>{if(!t.done){t.done=true;t.g.visible=false;t.glow.visible=false;}});}
 export function exitLocker(){return tween(500,t=>{lockerDoor.position.y=11-ease(t)*9;});}
 
@@ -270,10 +309,10 @@ export function earlFocus(){focus(earl.position,{dist:6.5,h:3.8});}
 export function worldToScreen(v){const p=v.clone().project(camera);return {x:(p.x+1)/2*W,y:(1-p.y)/2*H};}
 export function pirateScreen(){return worldToScreen(pirate.position.clone().add(new THREE.Vector3(0,2.6,0)));}
 function updateCam(dt){if(camState.mode==='follow'){const p=pirate.position,portrait=W<H;camState.tLook.set(p.x,0,p.z+(portrait?.7:0));camState.tPos.set(p.x,portrait?13.5:10,p.z+(portrait?13.5:12));}
-  const k=1-Math.exp(-camState.k*dt);camState.pos.lerp(camState.tPos,k);camState.look.lerp(camState.tLook,k);camera.position.copy(camState.pos);camera.lookAt(camState.look);}
+  const k=1-Math.exp(-camState.k*dt);camState.pos.lerp(camState.tPos,k);camState.look.lerp(camState.tLook,k);camera.position.copy(camState.pos);if(shakeAmp>.002){camera.position.x+=(Math.random()-.5)*shakeAmp;camera.position.y+=(Math.random()-.5)*shakeAmp;shakeAmp*=.9;}camera.lookAt(camState.look);}
 
-function loop(){const now=performance.now(),dtMs=now-perf.last;perf.last=now;perf.frames[perf.fi]=dtMs;perf.fi=(perf.fi+1)%perf.frames.length;perf.n++;const dt=Math.min(.05,dtMs/1000),time=clock.getElapsedTime();DICE.stepDice(dt);for(const mx of mixers)mx.update(dt);
-  for(let i=anims.length-1;i>=0;i--){const a=anims[i],t=Math.min(1,(now-a.t0)/a.dur);a.fn(t);if(t>=1){anims.splice(i,1);a.res();}}
+function loop(){const now=performance.now(),dtMs=now-perf.last;perf.last=now;perf.frames[perf.fi]=dtMs;perf.fi=(perf.fi+1)%perf.frames.length;perf.n++;const dt0=Math.min(.05,dtMs/1000),dt=dt0*tscale,time=clock.getElapsedTime();vt+=dtMs*tscale;DICE.stepDice(dt0);for(const mx of mixers)mx.update(dt);
+  for(let i=anims.length-1;i>=0;i--){const a=anims[i],t=Math.min(1,(vt-a.t0)/a.dur);a.fn(t);if(t>=1){anims.splice(i,1);a.res();}}
   for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.life-=dt;p.v.y-=p.g*dt;p.m.position.addScaledVector(p.v,dt);if(p.r){p.m.rotation.x+=p.r.x*dt;p.m.rotation.y+=p.r.y*dt;}
     if(p.dust){p.m.scale.multiplyScalar(1+dt*1.4);p.m.material.opacity=Math.max(0,p.life*.6);}if(p.m.position.y<.05&&!p.dust){p.m.position.y=.05;p.v.multiplyScalar(.4);}
     if(p.life<=0){scene.remove(p.m);if(p.dust)p.m.material.dispose();parts.splice(i,1);}}

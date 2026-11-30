@@ -99,3 +99,16 @@ body.clean #brand,body.clean #stats,body.clean #scene-label{display:none}
 #devMenu .dev-row{display:flex;flex-wrap:wrap;gap:5px}
 #devMenu .dev-row button{border:2px solid #3a2210;background:#fff;border-radius:8px;padding:6px 8px;font:700 12px/1.1 system-ui,sans-serif;color:#3a2210;min-height:32px}
 #devMenu .dev-row button:active{background:#ffd34d}
+/* moment director: quiet play is a little calmer, big moments get bars, grade and a flash */
+body.clean #world{transition:filter .6s}
+body.clean:not(.rush):not(.mo-t3):not(.mo-t4) #world{filter:saturate(.9) brightness(.97)}
+body.mo-t2 #world{filter:saturate(1.1) contrast(1.05)}
+body.mo-t3 #world{filter:saturate(1.25) contrast(1.12) brightness(1.04)}
+body.mo-t4 #world{filter:saturate(1.4) contrast(1.18) brightness(1.08)}
+#momentBars{position:fixed;inset:0;z-index:28;pointer-events:none}
+#momentBars i{position:absolute;left:0;right:0;height:0;background:#000;transition:height .5s ease}
+#momentBars i:first-child{top:0}#momentBars i:last-child{bottom:0}
+#momentBars.on i{height:11vh}
+body.mo-flash::after{content:"";position:fixed;inset:0;z-index:29;background:#fff;opacity:0;pointer-events:none;animation:whiteflash .6s ease-out}
+body.rush #world{filter:saturate(1.3) contrast(1.1) brightness(1.06)}
+#reveal .rcount{font:900 34px/1 'Luckiest Guy',system-ui,sans-serif;color:var(--rc);text-shadow:0 3px 0 var(--ink);margin-bottom:4px}

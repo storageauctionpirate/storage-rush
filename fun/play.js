@@ -4,6 +4,7 @@ import {Locker} from './engine.js';
 import {levelDef} from './levels.js';
 import {Grid} from './grid.js';
 import {A} from './audio.js';
+import * as MO from './moment.js';
 
 export const SETS={tools:{name:'TOOL BENCH',icon:'🔧',items:['wrench','hammer','screwdriver','toolbox']},toys:{name:'TOY BOX',icon:'🧸',items:['teddy','yoyo','puzzle','dice']},
   kitchen:{name:'KITCHEN DRAWER',icon:'🍳',items:['mug','pan','teapot','cookiejar']},reading:{name:'READING NOOK',icon:'📚',items:['books','lamp','clock','hourglass']}};
@@ -49,7 +50,7 @@ export function setup(api){
   function waitTap(el,min,max){return new Promise(res=>{const t0=performance.now();let done=false;const fin=()=>{if(done)return;done=true;el.removeEventListener('pointerdown',h);res();};const h=()=>{if(performance.now()-t0>=min)fin();};el.addEventListener('pointerdown',h);if(max)setTimeout(fin,max);});}
   async function showCard(o){// o:{where,emoji,name,rar,note,sub,fly}
     const rv=$('reveal'),rar=o.rar||'common';rv.className='r-'+rar;$('rWhere').textContent=o.where||'';$('rEmoji').textContent=o.emoji;$('rName').textContent=o.name;$('rRar').textContent=rar.toUpperCase();$('rRar').classList.toggle('hidden',rar==='common');
-    $('rNote').innerHTML=o.note||'';$('rTap').classList.add('hidden');rv.classList.remove('hidden');void rv.offsetWidth;rv.classList.add('go');A.reveal(rar);if(navigator.vibrate)try{navigator.vibrate(rar==='common'?10:[20,40,30]);}catch(e){}
+    $('rNote').innerHTML=o.note||'';if(o.count){const el=document.createElement('div');el.className='rcount';$('rNote').prepend(el);const t0=performance.now(),tot=o.count;const f=()=>{const k=Math.min(1,(performance.now()-t0)/1400);el.textContent=fmt(Math.round(tot*(1-Math.pow(1-k,3))));if(k<1&&!rv.classList.contains('hidden')){requestAnimationFrame(f);if(Math.floor(k*14)%2===0)A.tick(Math.floor(k*10));}};f();}$('rTap').classList.add('hidden');rv.classList.remove('hidden');void rv.offsetWidth;rv.classList.add('go');A.reveal(rar);if(navigator.vibrate)try{navigator.vibrate(rar==='common'?10:[20,40,30]);}catch(e){}
     const big=['rare','epic','legendary'].includes(rar)||o.hold;
     if(big){setTimeout(()=>$('rTap').classList.remove('hidden'),900);await waitTap(rv,950,9000);}else await waitTap(rv,300,rar==='uncommon'?1500:1050);
     const card=document.querySelector('#reveal .rcard');const tgt=$(o.fly||'objAlbum');
@@ -57,14 +58,14 @@ export function setup(api){
     rv.classList.add('hidden');rv.classList.remove('go');}
   // a find was revealed by the match-3
   async function onFind(rv){const id=rv.find,it=itemOf(id);G.st.finds++;crewAdd(1);cupAdd(5);
-    await S3.revealTreasure();
+    const rr=it.rarity==='junk'?'common':it.rarity;await S3.revealTreasure(id==='oldsafe'?'epic':rr);
     const where=rv.kind==='crate'?'CRATE CRACKED OPEN':rv.kind==='tape'?'BOX OPENED':'DUG UP';
     if(id==='oldsafe'){G.safes++;save();await showCard({where,emoji:'🔐',name:'OLD LOCKED SAFE',rar:'epic',note:'A <b>safe key</b> for your pocket.<br>Crack it from the board.',hold:1,fly:'objAlbum'});return;}
     if(id==='lockbox'){const c=nice(1.5*raw());G.cash+=c;G.earned+=c;hud();await showCard({where,emoji:'🧰',name:'RUSTY LOCKBOX',rar:'uncommon',note:'Cash inside: <b>+'+fmt(c)+'</b>',fly:'objAlbum'});return;}
     const s=setOf(id);let note=fmt(valueOf(id))+' if sold',isNew=false;
     if(s&&!G.album.sets[s].includes(id)){G.album.sets[s].push(id);isNew=true;note='<b>NEW!</b> '+SETS[s].name+' '+albumHave(s)+'/4';}
     else if(s)note='Duplicate. Sell it. '+SETS[s].name+' '+albumHave(s)+'/4';
-    save();objs();await showCard({where,emoji:it.emoji,name:it.name.toUpperCase(),rar:it.rarity==='junk'?'common':it.rarity,note});
+    save();objs();const rarN=it.rarity==='junk'?'common':it.rarity;await showCard({where,emoji:it.emoji,name:it.name.toUpperCase(),rar:rarN,note,count:['rare','epic','legendary'].includes(rarN)?valueOf(id):0});
     if(s&&albumHave(s)>=4&&!G.album.done.includes(s)){G.album.done.push(s);G.safes++;G.st.coll=(G.st.coll||0)+1;nextActive();save();await collectionDone(s);}}
   async function collectionDone(s){A.finale();const S=SETS[s];S3.pirateBurst&&S3.pirateBurst();
     await showCard({where:'COLLECTION COMPLETE',emoji:S.items.map(i=>itemOf(i).emoji).join(' '),name:S.name,rar:'legendary',note:'You earned a <b>SAFE KEY</b>.<br>Crack it for cash and dock parts.',hold:1});objs();tray();msCheck();}
@@ -274,8 +275,9 @@ export function setup(api){
   P.afterRoll=async()=>{P.cupRoll();marketTick();await P.crewRoll();tray();};
   P.unit=()=>({...S3.lockerState(),pieces:L?L.countPieces():null,pulled:L?L.pulled:null,need:L?L.need.pull:null});P.debugWin=async()=>{if(!L||!CO)return;L.pulled=L.need.pull;L.dug=L.need.dig;L.unlocked=L.need.unlock;await afterMove({});};
   P.debugFind=async(id)=>{await onFind({find:id,kind:'dust'});};
+  P.debugReveal=async(id)=>{MO.install();document.body.classList.add('clean');hidePanel();S3.fillLocker(11,1);await S3.enterLocker();S3.unloadTo(.8);await wait(2200);await onFind({find:id,kind:'dust'});S3.lockerDone();await wait(600);document.body.classList.remove('clean');await S3.exitLocker();S3.followPirate();};
   P.debugChain=async(n)=>{if(grid){grid.float(['','','NICE!','HOT STREAK!','ON FIRE!','SOLD!','SOLD, SOLD, SOLD!'][Math.min(n,6)],grid.gW/2,grid.gW/2,grid.cell*(.5+n*.1),'#ffd36b',1200);A.pop(n,3);A.chainWord(n);}};
   P.startMarket=startMarket;P.collectionDone=collectionDone;P.msFire=()=>{const m=MS.find(x=>!G.ms[x.id]);if(!m){banner('MILESTONE!','All milestones done',1800);return;}G.ms[m.id]=1;const t=P.reward(m.r);banner('MILESTONE!',m.t+' · '+t,2600);A.finale();S3.pirateBurst&&S3.pirateBurst();save();tray();};
-  P.cleanout=cleanout;P.state=()=>({L,CO,grid});P.safes=()=>G.safes;P.cupEnd=cupEnd;P.initState=initState;P.setBoardPanel=()=>{};
+  MO.install();P.cleanout=cleanout;P.state=()=>({L,CO,grid});P.safes=()=>G.safes;P.cupEnd=cupEnd;P.initState=initState;P.setBoardPanel=()=>{};
   return P;
 }

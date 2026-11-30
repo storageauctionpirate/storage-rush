@@ -106,10 +106,11 @@ export function setup(api){
     let want=Math.round(frac*total),have=total-st.left+st.queued,add=want-have;const any=ev.cleared.length+ev.broken.length>0;
     if(any)add=Math.max(add,1+Math.floor(ev.cleared.length/6));const leftN=total-have;const room=leftN-(L.goalsMet()?0:1);add=Math.min(add,Math.max(0,room));if(add>0)S3.unload(add);haulMark(Math.max(0,add),ev.cleared.length);}
   // ---- hauls: how much one move pulls out, with records ----
-  let moveProps=0,movePieces=0,seq=0;const HAUL=[[20,'MOTHERLOAD!'],[12,'TRUCKLOAD!'],[6,'BIG HAUL!']];
+  let moveProps=0,movePieces=0,seq=0;const HAUL=[[30,'MOTHERLOAD!'],[20,'TRUCKLOAD!'],[12,'BIG HAUL!']];
   S3.setPropHook((n,q)=>{if(!q){seq=0;return;}seq++;A.tick(Math.min(11,Math.floor(seq/2)));if(seq%5===0)A.coin();});
-  function haulMark(add,pieces){const before=moveProps;moveProps+=add;movePieces+=pieces;for(const [n,t] of HAUL){if(before<n&&moveProps>=n){if(grid)grid.float(t,grid.gW/2,grid.gW*.35,grid.cell*(n>=20?1.3:1.05),n>=20?'#ff5e3a':'#ffd36b',1300);if(n>=12){A.combo&&A.combo();grid&&grid.doShake&&grid.doShake(n>=20?18:10);}break;}}}
-  function haulRecord(){G.rec=G.rec||{props:0,pieces:0,chain:0};let hit='';if(moveProps>=6&&moveProps>G.rec.props){const had=G.rec.props>0;G.rec.props=moveProps;if(had)hit='most props pulled in one move: '+moveProps;}
+  // callouts follow how many PIECES one move clears (median 3, 12+ about 1 move in 10, 20+ about 1 in 30, 30+ rare), so spectacle matches rarity
+  function haulMark(add,pieces){const before=movePieces;movePieces+=pieces;moveProps+=add;for(const [n,t] of HAUL){if(before<n&&movePieces>=n){if(grid)grid.float(t,grid.gW/2,grid.gW*.35,grid.cell*(n>=30?1.5:n>=20?1.25:1.05),n>=30?'#ff3a2a':n>=20?'#ff7a3a':'#ffd36b',n>=20?1800:1200);if(n>=20){A.combo&&A.combo();A.finale&&n>=30&&A.finale();grid&&grid.doShake&&grid.doShake(n>=30?22:14);}break;}}}
+  function haulRecord(){G.rec=G.rec||{props:0,pieces:0,chain:0};let hit='';if(moveProps>=10&&moveProps>G.rec.props){const had=G.rec.props>0;G.rec.props=moveProps;if(had)hit='most props pulled in one move: '+moveProps;}
     if(movePieces>G.rec.pieces){const had=G.rec.pieces>=8;G.rec.pieces=movePieces;if(had&&movePieces>=12&&!hit)hit='biggest combo: '+movePieces+' pieces';}
     if(L&&L.stats.maxChain>G.rec.chain){G.rec.chain=L.stats.maxChain;}
     if(hit){setTimeout(()=>banner('NEW RECORD!',hit,2000),500);A.rank&&A.rank(true);}}

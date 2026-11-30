@@ -1,7 +1,10 @@
 // Storage Auction Rush — Board Adventure (isolated playtest). Own save key; never touches the live game's storageRush.v3.
 import * as S3 from './scene.js';
 import {setup as setupPlay} from './play.js';
-import {A as FA,setOn as faOn} from './audio.js';
+import {mountSlots} from './slots.js';
+import {mountDuel} from './duel.js';
+import {A as FA,setOn as faOn,audioCtx,sfxBus,vol as getVol,setVol,SFX_LIST} from './audio.js';
+import {Music as MU} from './music.js';
 const EC=window.ECON,IT=window.ITEMS,LV=window.LEVELS,Engine=window.Engine;
 const QS=new URLSearchParams(location.search),DEVM=QS.get('dev')==='1',KEY='storageRush.fun.v1'+(DEVM?'.dev':''),DEBUG=QS.get('debug')==='1'||DEVM;
 const T0=performance.now();
@@ -28,8 +31,8 @@ let rs=G.seed;const rnd=()=>{rs=(rs*1664525+1013904223)>>>0;return rs/4294967296
 
 // ---------- sound (synthesized) ----------
 let AC=null,soundOn=true;
-function sfx(k){if(!soundOn)return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();}catch(e){return;}const t=AC.currentTime;
-  const tone=(f,d,type='triangle',v=.12,at=0,slide)=>{const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t+at);if(slide)o.frequency.exponentialRampToValueAtTime(slide,t+at+d);g.gain.setValueAtTime(v,t+at);g.gain.exponentialRampToValueAtTime(.001,t+at+d);o.connect(g).connect(AC.destination);o.start(t+at);o.stop(t+at+d+.02);};
+function sfx(k){if(!soundOn)return;try{AC=audioCtx();}catch(e){return;}if(!AC)return;const t=AC.currentTime;
+  const tone=(f,d,type='triangle',v=.12,at=0,slide)=>{const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t+at);if(slide)o.frequency.exponentialRampToValueAtTime(slide,t+at+d);g.gain.setValueAtTime(v,t+at);g.gain.exponentialRampToValueAtTime(.001,t+at+d);o.connect(g).connect(sfxBus());o.start(t+at);o.stop(t+at+d+.02);};
   ({pop:()=>tone(520+Math.random()*200,.09,'sine',.09),chain:()=>tone(700,.12,'triangle',.1,0,1100),coin:()=>{tone(1320,.08,'square',.05);tone(1760,.12,'square',.05,.07);},roll:()=>{for(let i=0;i<6;i++)tone(180+Math.random()*120,.04,'square',.04,i*.07);},
     hop:()=>tone(330,.07,'sine',.07,0,520),door:()=>tone(90,.6,'sawtooth',.06,0,160),win:()=>[523,659,784,1046].forEach((f,i)=>tone(f,.18,'triangle',.1,i*.1)),bad:()=>tone(220,.25,'sawtooth',.06,0,140),
     clack:()=>{tone(1200+Math.random()*500,.03,'square',.05);tone(300+Math.random()*120,.05,'triangle',.06);},reel:()=>tone(640+Math.random()*80,.03,'square',.035),
@@ -103,7 +106,7 @@ handlers.pickL=d=>closeModal(d.k);
 handlers.curb=async()=>{if(busy)return;await cleanout({kind:'curb',price:0,title:'THE CURB PILE · FREE'});boardPanel();};
 
 // ---------- Big Earl ----------
-async function earlOld(){const base=EC.nice(3*raw());if(G.cash<base){S3.earlFocus();bubble('Big Earl: "Come back when you have '+fmt(base)+', rookie."',2400);await wait(1500);S3.followPirate();return;}
+async function earlOldLegacy(){const base=EC.nice(3*raw());if(G.cash<base){S3.earlFocus();bubble('Big Earl: "Come back when you have '+fmt(base)+', rookie."',2400);await wait(1500);S3.followPirate();return;}
   S3.earlFocus();label('RIVAL AUCTION','Big Earl wants this one.','Raise or fold. He folds at a secret limit.');
   const limit=base*(1.25+rnd()*1.2);let bid=base;const step=Math.max(1,EC.nice(base*.5));
   for(;;){const earlRaises=bid<=limit;const mood=bid<limit*.7?'😏 Big Earl smirks.':bid<limit?'😤 Big Earl is sweating.':'';
@@ -112,6 +115,9 @@ async function earlOld(){const base=EC.nice(3*raw());if(G.cash<base){S3.earlFocu
     const ans=await modal(`<div class="eyebrow">RIVAL AUCTION · BIG EARL</div><h2>${mood||'Big Earl raises.'}</h2><p>Earl bids <b>${fmt(bid)}</b>. Raise to ${fmt(bid+step)}? You have ${fmt(G.cash)}.</p><div class="row"><button class="primary" data-act="earl" data-a="raise" ${G.cash>=bid+step?'':'disabled'}>RAISE ${fmt(bid+step)}</button><button class="secondary" data-act="earl" data-a="fold">Fold</button></div>`,false);
     if(ans!=='raise'){G.earl.lost++;hud();bubble('Big Earl: "Better luck next lap!"',1800);S3.followPirate();return;}bid+=step;sfx('flip');}}
 handlers.earl=d=>closeModal(d.a);
+let DUEL=null;
+async function earlOld(o){if(!DUEL)DUEL=mountDuel({G,$,modal,closeModal,handlers,rnd,raw,EC,fmt,hud,save,sfx,S3,IT,itemOf,valueOf,rarityTag,bubble,wait,label});
+  const r=await DUEL.duel(o);if(!r||!r.won)return;G.earl.beat++;P.earlWin();hud();S3.followPirate();await cleanout({kind:'rival',price:r.price,title:r.rival.n.toUpperCase()+"'S LOST LOCKER"});}
 
 const rival=()=>P.rival(earlOld);
 // ---------- pawn: take it or push ----------
@@ -177,8 +183,10 @@ function reelPick(){let t=REEL.reduce((a,x)=>a+x.w,0),r=rnd()*t;for(const x of R
 function slotResult(a){const w=a.filter(x=>x.k==='wild').length,rest=a.filter(x=>x.k!=='wild');
   if(w===3)return {k:'jackpot'};const same=rest.length&&rest.every(x=>x.k===rest[0].k);if(same&&rest.length+w===3)return {k:rest[0].k,three:true};
   const c={};a.forEach(x=>c[x.k]=(c[x.k]||0)+1);if(Object.values(c).some(n=>n===2)||w>=1)return {k:'pair'};return {k:'none'};}
+let SLOTS=null;
+async function slotGame(o){if(!SLOTS)SLOTS=mountSlots({G,$,modal,closeModal,handlers,rnd,raw,EC,PE,fmt,hud,save,sfx,S3,IT,itemOf,addToTruck,MAX_ROLLS,label,toast,DEV:DEVM});return SLOTS.slotGame(o);}
 async function slotSpace(){G.tickets++;hud();toast('🎟️ +1 Lucky Slot spin (earned by landing here)',1800);await slotGame();}
-async function slotGame(){label('BONUS GAME','Lucky Locker Slot','Earned spins only. Three of a kind wins big.');
+async function slotGameOld(){label('BONUS GAME','Lucky Locker Slot','Earned spins only. Three of a kind wins big.');
   let reels=[REEL[0],REEL[1],REEL[2]],spinning=false,log=[];
   const draw=(msg)=>{$('modalBody').innerHTML=`<div class="eyebrow">LUCKY LOCKER SLOT · ${G.tickets} EARNED SPIN${G.tickets===1?'':'S'}</div><h2>${msg||'Pull for a prize'}</h2>
     <div class="slot"><div class="reels">${reels.map((r,i)=>`<span class="reel" id="reel${i}">${r.e}</span>`).join('')}</div></div>
@@ -221,10 +229,10 @@ handlers.paceSet=d=>{const R=G.regen;if(d.k==='every'){R.every=+d.v;R.last=Date.
 
 // ---------- truck view + menu ----------
 handlers.truckview=()=>modal(`<div class="eyebrow">YOUR TRUCK · ${G.truck.length}/${G.cap}</div><h2>${S3.truckName(G.truckLv)}</h2>${G.truck.length?G.truck.map(id=>`<div class="loot"><span class="emoji">${itemOf(id).emoji}</span><span class="desc">${itemOf(id).name} ${rarityTag(id)}<small>sells at the ${shopFor(id)==='pawn'?'PAWN SHOP':'FLEA MARKET'} only</small></span><b>${fmt(valueOf(id))}</b></div>`).join(''):'<p>Empty. Win a locker at an auction space.</p>'}<p class="note">Every item has one right shop. You can't sell it anywhere else.</p>`);
-handlers.menu=()=>modal(`<div class="eyebrow">PLAYTEST MENU</div><h2>Board Adventure test</h2><p>This page has its own save. It never touches the main game or its save.</p><div class="row"><button class="secondary" data-act="sound">Sound ${soundOn?'on':'off'}</button><button class="secondary" data-act="reset">Start over</button></div><div class="row"><button class="secondary" data-act="pace">Pacing panel</button><button class="secondary" data-act="slotOpen">Lucky Slot · ${G.tickets}</button></div><div class="row"><a class="secondary" style="text-align:center;text-decoration:none" href="../">Open the original game</a></div><p class="note">Graphics: ${S3.getQuality()} detail.</p>`);
+handlers.menu=()=>modal(`<div class="eyebrow">PLAYTEST MENU</div><h2>Board Adventure test</h2><p>This page has its own save. It never touches the main game or its save.</p><div class="row"><button class="secondary" data-act="sound">Sound ${soundOn?'on':'off'}</button><button class="secondary" data-act="reset">Start over</button></div><div class="row"><button class="secondary" data-act="pace">Pacing panel</button><button class="secondary" data-act="slotOpen">Lucky Slot · ${G.tickets}</button></div><div class="row"><a class="secondary alink" href="../">Open the original game</a></div><div class="vols"><label>Music <input type="range" min="0" max="100" value="${Math.round(getVol().music*100)}" data-vol="music"></label><label>Sound effects <input type="range" min="0" max="100" value="${Math.round(getVol().sfx*100)}" data-vol="sfx"></label></div><p class="note">Graphics: ${S3.getQuality()} detail.</p>`);
 handlers.slotOpen=()=>{closeModal(null);setTimeout(()=>slotGame(),50);};
 handlers.reset=()=>{localStorage.removeItem(KEY);location.search='';};
-handlers.sound=()=>{soundOn=!soundOn;faOn(soundOn);closeModal(null);toast('Sound '+(soundOn?'on':'off'));};
+handlers.sound=()=>{soundOn=!soundOn;faOn(soundOn);if(soundOn)MU.mode(inClean()?'unit':'board');else MU.off();closeModal(null);toast('Sound '+(soundOn?'on':'off'));};
 $('sound').onclick=()=>handlers.sound();$('truck').onclick=()=>handlers.truckview();
 
 // ---------- the cleanout lives in play.js (new match-3 + gameplay layer) ----------
@@ -255,8 +263,13 @@ else if(G.started){S3.followPirate();S3.snapCam();boardPanel();}else{S3.overview
 window.BP={state:()=>{const st=P.state(),L=st.L;return {G:JSON.parse(JSON.stringify(G)),busy,clean:!!L,moves:L&&L.moves,left:L&&Math.max(0,L.need.pull-L.pulled),pulled:L&&L.pulled,need:L&&L.need,finds:L&&L.finds.slice(),stats:L&&JSON.parse(JSON.stringify(L.stats)),status:L&&L.status(),gridBusy:st.grid&&st.grid.busy,modal:!$('modal').classList.contains('hidden'),reveal:!$('reveal').classList.contains('hidden'),panel:$('panel').classList.contains('hidden')?null:$('panel').innerText.slice(0,120)};},
   perf:()=>{const f=[],cpu=[],Pf=S3.perf,n=Math.min(Pf.n,600);for(let i=n;i>=1;i--){const k=(Pf.fi-i+600)%600;f.push(Pf.frames[k]);cpu.push(Pf.cpu[k]);}return {readyMs:readyAt,moduleStartMs:T0,total:Pf.n,frames:f,cpu,lat:LAT.slice(),info:S3.info(),heap:performance.memory?performance.memory.usedJSHeapSize:null};},
   dice:()=>S3.diceInfo(),models:()=>({...S3.modelState}),tune:()=>({PE,REGEN:G.regen,shop:id=>shopFor(id)}),shopFor:id=>shopFor(id),
-  rush:()=>({...P.rushState(),moves:P.state().L&&P.state().L.moves,luck:P.state().L&&P.state().L.luck,body:document.body.classList.contains("rush")}),bestMove:()=>{const L=P.state().L;return L&&L.bestMove();},cellXY:(r,c)=>{const g=P.state().grid,b=g.cv.getBoundingClientRect();return {x:b.left+(c+.5)*g.cell,y:b.top+(r+.5)*g.cell};},
+  minis:()=>P.minis,rush:()=>({...P.rushState(),moves:P.state().L&&P.state().L.moves,luck:P.state().L&&P.state().L.luck,body:document.body.classList.contains("rush")}),bestMove:()=>{const L=P.state().L;return L&&L.bestMove();},cellXY:(r,c)=>{const g=P.state().grid,b=g.cv.getBoundingClientRect();return {x:b.left+(c+.5)*g.cell,y:b.top+(r+.5)*g.cell};},
   safe:()=>P.safe,unit:()=>P.unit(),snapCam:()=>S3.snapCam(),
   debug:DEBUG?{set:(o)=>{Object.assign(G,o);hud();P.tray();},win:()=>P.debugWin(),land:()=>land(),panel:boardPanel,focusTruck:()=>{const t=S3.truckPos();const port=innerWidth<innerHeight;S3.focus(t,{dist:port?12:9,h:port?7:5.5});},deck:()=>caseDeck&&caseDeck.map(c=>({e:c.e,l:c.l,won:!!c.won})),
     find:(id)=>P.debugFind(id),banner:(a,b)=>P.banner(a,b),chain:(n)=>P.debugChain(n)}:null};
 if(DEVM){import('./dev.js').then(m=>m.mount({G,save,hud,S3,P,IT,fmt,wait,QS,KEY,BOARD,NAMES,land,boardPanel,slotGame,cases,pawn,fleaMarket,earlOld,shopFor,isBusy:()=>busy})).catch(e=>console.warn('dev menu failed',e));}
+
+// T5: sound sliders, first-tap music start, soft UI tap
+document.addEventListener('input',e=>{const v=e.target&&e.target.dataset&&e.target.dataset.vol;if(v)setVol(v,e.target.value/100);});
+let musicOn=false;document.addEventListener('pointerdown',e=>{FA.unlock();if(!musicOn&&soundOn){musicOn=true;MU.mode(window.BP&&BP.state&&BP.state().clean?'unit':'board');}if(soundOn&&e.target.closest&&e.target.closest('button'))FA.uiTap();},{capture:true});
+window.__MU=MU;

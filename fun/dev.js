@@ -1,5 +1,8 @@
 // Storage Rush /fun/ — DEV TEST MENU. Only loaded with ?dev=1. Uses its own save (storageRush.fun.v1.dev), so a real save is never touched.
 // Every jump uses the real game code. Nothing here sells chances: the menu only sets up state and calls the normal handlers.
+import {Music} from './music.js';
+import {A,SFX_LIST} from './audio.js';
+const M=()=>Music,A2=()=>A,SFXN=SFX_LIST;
 export function mount(c){
   const {G,save,hud,S3,P,IT,fmt,wait,QS}=c,$=id=>document.getElementById(id);
   const RAR=['common','uncommon','rare','epic','legendary'];
@@ -12,7 +15,6 @@ export function mount(c){
   const market=(set,kind,m,left)=>()=>{ready();P.startMarket(set,kind,m,left);};
   const J=[
     ['MINI-GAMES',[
-      ['Lucky Locker slot',async()=>{ready();G.tickets=Math.max(G.tickets,3);hud();await c.slotGame();c.boardPanel();}],
       ['12-Case Match',async()=>{ready();await c.cases();c.boardPanel();}],
       ['Safe Cracker',async()=>{ready();G.safes=Math.max(G.safes,1);await P.safeCrack();c.boardPanel();}],
       ['Pawn bargaining',async()=>{stock();while(!G.truck.some(id=>c.shopFor(id)==='pawn'))G.truck.push(byRar('rare')||byRar('common'));await c.pawn();c.boardPanel();}],
@@ -35,6 +37,12 @@ export function mount(c){
       ['Unit with Rush ALREADY FIRED',()=>{ready();P.devRush=1;return unit('small',G.unit,'RUSH UNIT');}],
       ['Unit with meter empty',()=>{ready();P.debugRush(0);return unit('small',0,'PLAIN UNIT');}],
       ['Reset Rush records',()=>{G.rec=Object.assign(G.rec||{},{rush:0});G.rush={m:0,on:false,left:0,fires:0,best:0};c.save();}]]],
+    ['LUCKY LOCKER (slot rebuild)',[['Open slot (+3 earned spins)',{}],['Auto: 3 Crown Chests (jackpot ladder)',{force:'ladder'}],['Auto: 3 Trucks (Pick-a-Crate bonus)',{force:'truck'}],['Auto: 3 Tarps (free spins, sticky wilds)',{force:'tarp'}],['Auto: near-miss tease (2 trucks, then a key)',{force:'near'}],['Auto: a pair',{force:'pair'}],['Auto: 3 Padlocks',{force:'lock'}]].map(([t,o])=>[t,async()=>{ready();await c.slotGame({give:3,...o,autospin:!!o.force});c.boardPanel();}])],
+    ['OPENING MINI-GAMES (T4)',[['Lock Cutter (timing)','lock'],['Flashlight Peek (search)','flash'],['Tarp Lift (pace)','tarp']].map(([t,k])=>[t,async()=>{ready();const r=await P.minis.play(k,{force:true,noAuto:true});P.banner('GRADE '+r.grade+' of 3',r.skipped?'skipped':'demo',1400);}]).concat(
+      [['Unit 2 opening: lock cutter','lock'],['Unit 2 opening: flashlight','flash'],['Unit 2 opening: tarp lift','tarp']].map(([t,k])=>[t,async()=>{ready();P.devMini=k;await unit('small',1,'OPENING + UNLOAD');}]),
+      [['Set 3 plays each (SKIP shows)',()=>{const s=P.minis.state();s.plays={lock:3,flash:3,tarp:3};c.save();}],['Set perfect streak = 3 (next auto-passes)',()=>{P.minis.state().streak=3;c.save();}],['Reset opening stats',()=>{G.mini=null;c.save();}]])],
+    ['SOUND LAB (T5: music layers + sound effects)',[['Music: board (calm)',()=>{M().mode('board');}],['Music: safe (calm + soft dig)',()=>{M().mode('safe');}],['Music: unit (calm + dig)',()=>{M().mode('unit');}],['Music: RUSH (all layers, tempo climbs)',()=>{M().mode('rush');let i=0;const t=setInterval(()=>{M().rushLevel(++i);if(i>8)clearInterval(t);},1200);}],['Music: JACKPOT hit (6s)',()=>{M().hit(6000);}],['Music: off',()=>{M().off();}],['SFX: play ALL in order (slow)',async()=>{const m=await import('./audio.js');for(const k of m.SFX_LIST){try{m.A[k](1);}catch(e){console.warn('sfx',k,e);}await wait(420);}}]].concat([...SFXN].map(k=>['SFX '+k,()=>{try{A2()[k](1);}catch(e){console.warn(e);}}]))],
+    ['LIVE AUCTION DUEL (T7)',[['vs Big Earl',0],['vs Rusty Rita (bluffs)',1],['vs Gavel Gang (aggressive)',2],['vs White Chocolate (timid)',3],['vs The Scrappers (noisy tells)',4]].map(([t,i])=>[t,async()=>{ready();if(G.cash<2000)G.cash=2000;hud();const m=await import('./duel.js');await c.earlOld({pers:m.PERS[i]});c.boardPanel();}]).concat([['Easy rival (low limit)',async()=>{ready();if(G.cash<2000)G.cash=2000;hud();await c.earlOld({limMul:.5,V:2.2});c.boardPanel();}],['Tough rival (high limit)',async()=>{ready();if(G.cash<2000)G.cash=2000;hud();await c.earlOld({limMul:1.5,V:1.4});c.boardPanel();}]])],
     ['LOCKER TYPES',[
       ['Curb pile (free)',()=>unit('curb',0,'THE CURB PILE · FREE')],
       ['Small garage unit',()=>unit('small',G.unit,'DUSTY GARAGE UNIT')],

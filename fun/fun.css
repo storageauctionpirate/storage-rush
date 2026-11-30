@@ -128,3 +128,47 @@ body.rush #rfill{background:repeating-linear-gradient(90deg,#fff2a8 0 10px,#ff7a
 body.rush::before{content:"";position:fixed;inset:0;z-index:14;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(255,120,30,.38) 100%);animation:rushedge .8s ease-in-out infinite alternate}
 @keyframes rushedge{from{opacity:.55}to{opacity:1}}
 body.rush #grid{box-shadow:0 0 22px 4px #ff8a2a}
+
+/* Lucky Locker (T3) */
+.slotm{background:linear-gradient(#e8691a,#b84a10);border:3px solid var(--ink);border-radius:18px;padding:12px 8px;margin:6px 0}
+.reelbox{position:relative;display:flex;gap:8px;justify-content:center}
+.rv{width:84px;height:228px;overflow:hidden;background:#fff6e4;border:3px solid var(--ink);border-radius:12px;box-shadow:inset 0 6px 10px rgba(0,0,0,.2),inset 0 -6px 10px rgba(0,0,0,.2)}
+.rs{will-change:transform}
+.sy{height:76px;display:flex;align-items:center;justify-content:center}
+.spinning .sy svg{filter:blur(1.2px)}
+.rv.land{animation:rvland .28s cubic-bezier(.3,1.6,.5,1)}
+@keyframes rvland{0%{transform:translateY(-6px)}100%{transform:none}}
+.payline{position:absolute;left:0;right:0;top:50%;height:0;border-top:3px dashed rgba(58,35,18,.55);pointer-events:none;opacity:.45}
+.payline.on{opacity:1;border-color:#ffd36b}
+.reelbox.tense .rv:last-of-type{animation:tensepulse .35s ease-in-out infinite alternate}
+@keyframes tensepulse{from{box-shadow:0 0 0 0 #ffd36b,inset 0 6px 10px rgba(0,0,0,.2)}to{box-shadow:0 0 18px 6px #ffd36b,inset 0 6px 10px rgba(0,0,0,.2)}}
+.reelbox.win .rv{animation:winflash .45s ease-in-out 4 alternate}
+@keyframes winflash{from{box-shadow:0 0 0 0 #fff}to{box-shadow:0 0 22px 8px #ffd36b}}
+.pays{display:flex;flex-wrap:wrap;gap:3px 10px;justify-content:center;font:12px var(--disp);color:var(--ink);margin:4px 0}
+.pays span{display:flex;align-items:center;gap:3px}.pays .small{flex-basis:100%;text-align:center;font:11px system-ui;opacity:.75}
+.ladder{display:flex;flex-direction:column;gap:6px;margin:10px 0}
+.rung{display:flex;justify-content:space-between;align-items:center;border:3px solid var(--ink);border-radius:10px;padding:8px 12px;background:#fff6e4;font:16px var(--disp);color:var(--ink);transition:transform .15s}
+.rung.lit{background:#ffd36b;transform:scale(1.04)}.rung.hit{background:#ff7a1a;color:#fff;animation:rushpulse .5s ease-in-out infinite}.rung.near{box-shadow:0 0 14px 4px #fff}
+.crates{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.crate{height:72px;border:3px solid var(--ink);border-radius:12px;background:linear-gradient(#c98a4a,#9a5a2c);color:#fff;font:22px var(--disp);box-shadow:0 4px 0 var(--ink)}
+.crate.open{background:#ffd36b;color:var(--ink)}
+
+/* T4 opening mini-games */
+#mini{position:fixed;inset:0;z-index:60;background:#2b1a10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px}
+#mini.hidden{display:none}
+#mini .mhead{display:flex;flex-direction:column;align-items:center;color:#ffd36b;font:22px var(--disp,'Luckiest Guy',system-ui);text-align:center}
+#mini .mhead span{font:11px system-ui;color:#fff6e4;opacity:.7}
+#mini .mtip{color:#fff6e4;font:14px system-ui;margin:0;text-align:center;max-width:320px}
+#miniCv{width:min(86vw,46vh,420px);aspect-ratio:1;border:4px solid var(--ink,#3a2312);border-radius:16px;background:#2b1a10;touch-action:none}
+#mini .mbar{width:min(86vw,46vh,420px);height:10px;border:3px solid var(--ink,#3a2312);border-radius:8px;background:#120b07;overflow:hidden}
+#mini .mbar i{display:block;height:100%;width:0;background:#ffd36b}
+#mini .mfoot{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+#mini .mfoot .primary{min-width:140px;font-size:22px}
+
+/* T7 live auction duel */
+.duelgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.duelgrid div{background:#fff6e4;border:3px solid var(--ink);border-radius:10px;padding:6px 8px;display:flex;flex-direction:column;gap:2px}
+.duelgrid small{font:11px var(--disp);opacity:.7}.duelgrid b{font:17px var(--disp)}.duelgrid em{font:12px system-ui;font-style:normal}
+.pips{display:flex;gap:3px}.pips i{width:16px;height:12px;border:2px solid var(--ink);border-radius:4px;background:#fff}.pips i.on{background:#ff6a3a}
+.duelmsg{font-style:italic;margin:2px 0}.bad{color:#c9341a}.good{color:#1c8a3a}
+.alink{text-align:center;text-decoration:none;display:block}
+.vols{display:flex;flex-direction:column;gap:6px;margin:8px 0}.vols label{display:flex;justify-content:space-between;align-items:center;gap:10px;font:14px var(--disp)}.vols input{flex:1}

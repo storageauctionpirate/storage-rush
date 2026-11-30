@@ -28,7 +28,7 @@
  {
   "move": 2,
   "total": 49,
-  "left": 14,
+  "left": 31,
   "queued": 0,
   "treasures": [
    true,
@@ -41,7 +41,7 @@
  {
   "move": 3,
   "total": 49,
-  "left": 8,
+  "left": 22,
   "queued": 0,
   "treasures": [
    true,
@@ -54,7 +54,7 @@
  {
   "move": 4,
   "total": 49,
-  "left": 4,
+  "left": 13,
   "queued": 0,
   "treasures": [
    true,
@@ -67,7 +67,7 @@
  {
   "move": 5,
   "total": 49,
-  "left": 3,
+  "left": 4,
   "queued": 0,
   "treasures": [
    true,

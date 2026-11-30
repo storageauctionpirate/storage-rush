@@ -266,6 +266,7 @@ export function setup(api){
   P.unit=()=>({...S3.lockerState(),pieces:L?L.countPieces():null,pulled:L?L.pulled:null,need:L?L.need.pull:null});P.debugWin=async()=>{if(!L||!CO)return;L.pulled=L.need.pull;L.dug=L.need.dig;L.unlocked=L.need.unlock;await afterMove({});};
   P.debugFind=async(id)=>{await onFind({find:id,kind:'dust'});};
   P.debugChain=async(n)=>{if(grid){grid.float(['','','NICE!','HOT STREAK!','ON FIRE!','SOLD!','SOLD, SOLD, SOLD!'][Math.min(n,6)],grid.gW/2,grid.gW/2,grid.cell*(.5+n*.1),'#ffd36b',1200);A.pop(n,3);A.chainWord(n);}};
+  P.startMarket=startMarket;P.collectionDone=collectionDone;P.msFire=()=>{const m=MS.find(x=>!G.ms[x.id]);if(!m){banner('MILESTONE!','All milestones done',1800);return;}G.ms[m.id]=1;const t=P.reward(m.r);banner('MILESTONE!',m.t+' · '+t,2600);A.finale();S3.pirateBurst&&S3.pirateBurst();save();tray();};
   P.cleanout=cleanout;P.state=()=>({L,CO,grid});P.safes=()=>G.safes;P.cupEnd=cupEnd;P.initState=initState;P.setBoardPanel=()=>{};
   return P;
 }

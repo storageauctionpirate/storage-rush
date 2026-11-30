@@ -3,7 +3,7 @@ import * as S3 from './scene.js';
 import {setup as setupPlay} from './play.js';
 import {A as FA,setOn as faOn} from './audio.js';
 const EC=window.ECON,IT=window.ITEMS,LV=window.LEVELS,Engine=window.Engine;
-const KEY='storageRush.fun.v1',QS=new URLSearchParams(location.search),DEBUG=QS.get('debug')==='1';
+const QS=new URLSearchParams(location.search),DEVM=QS.get('dev')==='1',KEY='storageRush.fun.v1'+(DEVM?'.dev':''),DEBUG=QS.get('debug')==='1'||DEVM;
 const T0=performance.now();
 const $=id=>document.getElementById(id),wait=ms=>new Promise(r=>setTimeout(r,ms));
 const fmt=n=>EC.fmt(Math.round(n));
@@ -259,3 +259,4 @@ window.BP={state:()=>{const st=P.state(),L=st.L;return {G:JSON.parse(JSON.string
   safe:()=>P.safe,unit:()=>P.unit(),snapCam:()=>S3.snapCam(),
   debug:DEBUG?{set:(o)=>{Object.assign(G,o);hud();P.tray();},win:()=>P.debugWin(),land:()=>land(),panel:boardPanel,focusTruck:()=>{const t=S3.truckPos();const port=innerWidth<innerHeight;S3.focus(t,{dist:port?12:9,h:port?7:5.5});},deck:()=>caseDeck&&caseDeck.map(c=>({e:c.e,l:c.l,won:!!c.won})),
     find:(id)=>P.debugFind(id),banner:(a,b)=>P.banner(a,b),chain:(n)=>P.debugChain(n)}:null};
+if(DEVM){import('./dev.js').then(m=>m.mount({G,save,hud,S3,P,IT,fmt,wait,QS,KEY,BOARD,NAMES,land,boardPanel,slotGame,cases,pawn,fleaMarket,earlOld,shopFor,isBusy:()=>busy})).catch(e=>console.warn('dev menu failed',e));}

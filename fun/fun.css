@@ -87,3 +87,15 @@ body.clean #goals,body.titleOn #goals{display:none}
 #haulBox{display:flex;align-items:center;gap:3px;margin-left:auto;margin-right:8px}#haulBox b{background:none;border:0;box-shadow:none;color:var(--ink);padding:0;font:14px var(--disp);text-shadow:none}
 #cartChip.bump{animation:objpulse .25s ease-out}
 body.clean #brand,body.clean #stats,body.clean #scene-label{display:none}
+/* dev test menu (only with ?dev=1) */
+#devBtn{position:fixed;left:6px;bottom:6px;z-index:40;font:700 11px/1 system-ui,sans-serif;padding:6px 8px;border-radius:8px;border:2px solid #3a2210;background:#ffd34d;color:#3a2210;opacity:.85}
+#devMenu{position:fixed;left:6px;bottom:38px;z-index:41;width:min(380px,calc(100vw - 12px));max-height:calc(100vh - 56px);display:flex;flex-direction:column;background:#fff6e4;border:3px solid #3a2210;border-radius:12px;box-shadow:0 8px 24px #0006;color:#3a2210;font:600 12px/1.25 system-ui,sans-serif}
+#devMenu.hidden{display:none}
+#devMenu .dev-head{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-bottom:2px solid #3a2210}
+#devMenu .dev-head button{border:2px solid #3a2210;background:#fff;border-radius:6px;padding:2px 8px;font-weight:700}
+#devMenu .dev-note{margin:6px 10px 0;font-size:11px;opacity:.75}
+#devMenu .dev-body{overflow:auto;padding:4px 10px 10px}
+#devMenu h4{margin:10px 0 4px;font-size:11px;letter-spacing:.08em;color:#c0501a}
+#devMenu .dev-row{display:flex;flex-wrap:wrap;gap:5px}
+#devMenu .dev-row button{border:2px solid #3a2210;background:#fff;border-radius:8px;padding:6px 8px;font:700 12px/1.1 system-ui,sans-serif;color:#3a2210;min-height:32px}
+#devMenu .dev-row button:active{background:#ffd34d}

@@ -232,13 +232,9 @@ export function lockerLeft(){return lockerList.filter(o=>!o.gone).length+(locker
 export function lockerTotal(){return lockerList.length;}
 export function lockerState(){return {total:lockerList.length,left:lockerLeft(),queued:lockerQueue,treasures:lockerTreasure.map(t=>t.done)};}
 // one-by-one removal: every call queues pieces; they leave the unit ~90ms apart (faster for big combos)
-let lockerBudget=Infinity;
-export function setBudget(n){lockerBudget=n;}
-function queueProps(n){lockerQueue+=Math.max(0,n|0);if(!lockerDraining)drainLocker();}
-// budgeted: one match (swap plus its cascades) may take out at most `lockerBudget` props, treasure burst included
-export function unload(n){n=Math.max(0,Math.min(n|0,lockerBudget));if(lockerBudget!==Infinity)lockerBudget-=n;queueProps(n);}
-export function unloadTo(frac){const total=lockerList.length,goneN=total-lockerLeft(),want=Math.round(Math.min(1,frac)*total);if(want>goneN+lockerQueue)queueProps(want-goneN-lockerQueue);}
-export function unloadAll(){queueProps(lockerLeft());}
+export function unload(n){lockerQueue+=Math.max(0,n|0);if(!lockerDraining)drainLocker();}
+export function unloadTo(frac){const total=lockerList.length,goneN=total-lockerLeft(),want=Math.round(Math.min(1,frac)*total);if(want>goneN+lockerQueue)unload(want-goneN-lockerQueue);}
+export function unloadAll(){unload(lockerLeft());}
 function drainLocker(){lockerDraining=true;const step=()=>{if(lockerQueue<=0){lockerDraining=false;return;}const o=lockerList.find(q=>!q.gone);if(!o){lockerQueue=0;lockerDraining=false;return;}lockerQueue--;o.gone=true;lockerRemoved++;flyOut(o.m,lockerRemoved);setTimeout(step,lockerQueue>8?40:lockerQueue>3?65:100);};step();}
 export function setLockerProgress(p){unloadTo(p);}
 function flyOut(m,i){const s=m.position.clone(),side=i%2?1:-1,e=new THREE.Vector3(side*3.2,2.7,6.5);tween(560,t=>{const k=ease(t);m.position.lerpVectors(s,e,k);m.position.y+=Math.sin(t*Math.PI)*1.4;m.rotation.x=t*2.5*side;m.rotation.z=t*1.2*side;m.scale.setScalar(1-k*.75);})
@@ -248,7 +244,7 @@ export function treasureCount(){return lockerTreasure.length;}
 export function revealTreasure(i){const T=lockerTreasure.find(t=>!t.done);if(!T)return Promise.resolve();T.done=true;
   const wp=locker.localToWorld(new THREE.Vector3(T.x,1.1,T.z));
   // the chest bursts up through the pile, spinning, with a flare; nearby pieces get knocked aside
-  const kmax=Math.min(3,lockerBudget);let n=0;lockerList.forEach(o=>{if(!o.gone&&n<kmax&&Math.abs(o.x-T.x)<.7&&o.z>T.z&&o.z<T.z+1.4){o.gone=true;lockerRemoved++;setTimeout(()=>flyOut(o.m,lockerRemoved),n*90);n++;}});if(lockerBudget!==Infinity)lockerBudget-=n;
+  let n=0;lockerList.forEach(o=>{if(!o.gone&&n<3&&Math.abs(o.x-T.x)<.7&&o.z>T.z&&o.z<T.z+1.4){o.gone=true;lockerRemoved++;setTimeout(()=>flyOut(o.m,lockerRemoved),n*90);n++;}});
   return new Promise(res=>{coinBurst(wp,26,0xffd24a);dust(wp,10,1.4);const y0=T.g.position.y;tween(1000,t=>{const k=ease(t);T.g.position.y=y0+k*1.8;T.g.position.z=-2.7+k*3.4;T.g.rotation.y=k*Math.PI*2.5;T.g.scale.setScalar(1+k*.9);T.glow.position.set(T.x,1.1+k*1.8,-2.4+k*3.4);T.glow.scale.setScalar(2.6+k*4);T.glow.material.opacity=.95*(1-k*.4);}).then(()=>{T.g.visible=false;T.glow.visible=false;});setTimeout(res,620);});}
 export function lockerDone(){const wp=LP.clone().add(new THREE.Vector3(0,1.4,-1));coinBurst(wp,34);unloadAll();lockerTreasure.forEach(t=>{if(!t.done){t.done=true;t.g.visible=false;t.glow.visible=false;}});}
 export function exitLocker(){return tween(500,t=>{lockerDoor.position.y=11-ease(t)*9;});}

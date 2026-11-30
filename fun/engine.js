@@ -8,13 +8,15 @@ const NB=[[1,0],[-1,0],[0,1],[0,-1]];
 const key=(r,c)=>r*C+c, rc=k=>[Math.floor(k/C),k%C];
 function mkRng(o){return()=>{o.s=(o.s*1664525+1013904223)>>>0;return o.s/4294967296;};}
 export const EXTRA_MOVE_CHAIN=4; // a chain this long earns +1 move (max 3 per unit)
+// Outside Rush, lucky cascades are damped: after this many chain steps in one move, refills avoid forming new runs. Rush (luck>0) does the opposite.
+export const DAMP_AT=1;
 export class Locker{
   constructor(def,seed,saved){this.def=def;this.rs={s:(seed>>>0)||1};this.rnd=mkRng(this.rs);this.hole=[];
     const mask=def.mask||['#######','#######','#######','#######','#######','#######','#######'];
     for(let r=0;r<R;r++){this.hole.push([]);for(let c=0;c<C;c++)this.hole[r].push(mask[r][c]==='.');}
     this.types=def.types||5;this.need={pull:def.pull,dig:def.dig||0,unlock:def.unlock||0};
     if(saved){this.load(saved);return;}
-    this.nid=1;this.pending=[];this.armed=[];this.lastSwap=null;this.moves=def.moves;this.startMoves=def.moves;this.reserve=def.reserve;
+    this.luck=0;this.depth=0;this.damp=def.damp!=null?def.damp:DAMP_AT;this.nid=1;this.pending=[];this.armed=[];this.lastSwap=null;this.moves=def.moves;this.startMoves=def.moves;this.reserve=def.reserve;
     this.pulled=0;this.dug=0;this.unlocked=0;this.finds=[];this.salvage=0;this.extra=0;this.stats={maxChain:0,specials:0,combos:0,fired:0,webs:0,shakes:0,crates:0,dust:0};
     this.g=[];this.dust=[];for(let r=0;r<R;r++){this.g.push(new Array(C).fill(null));this.dust.push(new Array(C).fill(null));}
     (def.dust||[]).forEach(([r,c,hp,find])=>{this.dust[r][c]={hp:hp||1,find:find||null,hp0:hp||1};});
@@ -58,7 +60,7 @@ export class Locker{
     return a;}
   // ---- one resolution step ----
   step(){
-    const groups=this.findGroups();if(!groups.length&&!this.pending.length&&!this.armed.length)return null;
+    const groups=this.findGroups();if(!groups.length&&!this.pending.length&&!this.armed.length)return null;this.depth++;
     const clear=new Map(),spawns=[],spawnKeys=new Set(),sw=this.lastSwap;
     groups.forEach(g=>{let kk=null;
       if(g.special){const cand=[];if(sw)[sw.a,sw.b].forEach(p=>{const k=key(p[0],p[1]);if(g.cells.has(k))cand.push(k);});cand.push(g.mid);g.cells.forEach(k=>cand.push(k));
@@ -91,16 +93,20 @@ export class Locker{
     this.stats.fired+=fired.length;this.lastSwap=null;
     return {cleared,webs,hits,broken,digs,fired,spawned,matched:groups.length,groups};}
   // ---- gravity + controlled refill, per column segment (holes act as walls) ----
+  // Rush: pick the type that makes a run with the pieces already below or beside this cell
+  luckyType(y,c){const T=(r,cc)=>{const x=this.at(r,cc);return x&&x.k==='item'&&!x.sp?x.t:-9;};
+    const pairs=[[T(y+1,c),T(y+2,c)],[T(y,c-1),T(y,c-2)],[T(y,c+1),T(y,c+2)]];for(const [a,b] of pairs)if(a>=0&&a===b)return a;
+    for(const [a] of pairs)if(a>=0)return a;return this.ri(this.types);}
   gravity(){const moves=[],spawns=[];
     for(let c=0;c<C;c++){let r=R-1;
       while(r>=0){if(this.hole[r][c]){r--;continue;}let bot=r;let top=r;while(top-1>=0&&!this.hole[top-1][c])top--;
         let w=bot;for(let y=bot;y>=top;y--){const t=this.g[y][c];if(t){if(y!==w){this.g[w][c]=t;this.g[y][c]=null;moves.push({tile:t,from:y,to:w,c});}w--;}}
-        let k=1;for(let y=w;y>=top;y--){if(this.reserve<=0)break;this.reserve--;const t=this.mk('item',this.ri(this.types));this.g[y][c]=t;spawns.push({tile:t,c,to:y,k:k++,from:top-k});}
+        let k=1;for(let y=w;y>=top;y--){if(this.reserve<=0)break;this.reserve--;let ty;if(this.luck>0&&this.rnd()<this.luck)ty=this.luckyType(y,c);else if(this.damp&&this.depth>=this.damp){let n=0;do{ty=this.ri(this.types);n++;}while(n<8&&this.makesRun(y,c,ty));}else ty=this.ri(this.types);const t=this.mk('item',ty);this.g[y][c]=t;spawns.push({tile:t,c,to:y,k:k++,from:top-k});}
         r=top-1;}}
     return {moves,spawns};}
   // ---- swapping ----
   swappable(t){return t&&t.k==='item'&&!t.web;}
-  swap(a,b,free){if(Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])!==1)return {ok:false};
+  swap(a,b,free){this.depth=0;if(Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])!==1)return {ok:false};
     const ta=this.at(...a),tb=this.at(...b);if(!this.swappable(ta)||!this.swappable(tb))return {ok:false,kind:'blocked'};if(!free&&this.moves<=0)return {ok:false};
     const doSwap=()=>{this.g[a[0]][a[1]]=tb;this.g[b[0]][b[1]]=ta;};
     if(ta.sp||tb.sp){doSwap();if(!free)this.moves--;this.comboKind=null;

@@ -22,7 +22,7 @@ export function setup(api){
   const nice=x=>Math.max(1,EC.nice(x));
   // ---------- state ----------
   function initState(){G.album=G.album||{sets:{tools:[],toys:[],kitchen:[],reading:[]},active:'tools',done:[]};G.safes=G.safes||0;G.parts=G.parts||0;G.dock=G.dock||0;G.unit=G.unit||0;
-    G.cup=G.cup||newCup(1);G.crew=G.crew||{n:0,goal:12,opened:0};G.mk=G.mk||null;G.mkIn=G.mkIn==null?5:G.mkIn;G.ms=G.ms||{};G.st=G.st||{safes:0,rivals:0,maxChain:0,finds:0};G.rivalN=G.rivalN||0;}
+    G.cup=G.cup||newCup(1);G.crew=G.crew||{n:0,goal:12,opened:0};G.mk=G.mk||null;G.mkIn=G.mkIn==null?5:G.mkIn;G.ms=G.ms||{};G.st=G.st||{safes:0,rivals:0,maxChain:0,finds:0};G.rivalN=G.rivalN||0;G.rush=G.rush||{m:0,on:false,left:0,fires:0,best:0};}
   function newCup(n){return {n,units:0,len:6,pts:0,rivals:RIV.map((nm,i)=>({n:nm,p:Math.round(i*2*(1+n*.25))})),claimed:[]};}
   initState();
   // ---------- album ----------
@@ -57,7 +57,7 @@ export function setup(api){
     if(tgt&&card&&card.animate&&!tgt.closest('.hidden')){const a=card.getBoundingClientRect(),b=tgt.getBoundingClientRect();await card.animate([{transform:'scale(1)',opacity:1},{transform:`translate(${b.left+b.width/2-a.left-a.width/2}px,${b.top+b.height/2-a.top-a.height/2}px) scale(.12)`,opacity:.4}],{duration:380,easing:'cubic-bezier(.5,0,.8,.4)',fill:'forwards'}).finished.catch(()=>{});tgt.classList.add('pulse');setTimeout(()=>tgt.classList.remove('pulse'),700);A.coin();}
     rv.classList.add('hidden');rv.classList.remove('go');}
   // a find was revealed by the match-3
-  async function onFind(rv){const id=rv.find,it=itemOf(id);G.st.finds++;crewAdd(1);cupAdd(5);
+  async function onFind(rv){const id=rushUpgrade(rv.find),it=itemOf(id);rushAdd(15);G.st.finds++;crewAdd(1);cupAdd(5);
     const rr=it.rarity==='junk'?'common':it.rarity;await S3.revealTreasure(id==='oldsafe'?'epic':rr);
     const where=rv.kind==='crate'?'CRATE CRACKED OPEN':rv.kind==='tape'?'BOX OPENED':'DUG UP';
     if(id==='oldsafe'){G.safes++;save();await showCard({where,emoji:'🔐',name:'OLD LOCKED SAFE',rar:'epic',note:'A <b>safe key</b> for your pocket.<br>Crack it from the board.',hold:1,fly:'objAlbum'});return;}
@@ -92,20 +92,35 @@ export function setup(api){
   async function cleanout(o,resume){api.setBusy(true);hidePanel();document.body.classList.add('clean');tray();
     CO={...o,mercy:false,attempt:(resume&&resume.o.attempt)||o.attempt||0};let def;
     if(resume){def=resume.def;CO.mercy=!!resume.mercy;L=new Locker(def,1,resume.eng);}else{def=unitDef(CO);L=new Locker(def,def.seed*7+G.clean+(CO.attempt||0)*13);giveSpecials(L);}
+    rushApply();if(P.devRush){P.devRush=0;G.rush.m=100;rushFire();}
     CO.def=def;saveActive();const nT=def.dust.filter(d=>d[3]).length+def.crate.filter(c=>c[2]).length;S3.fillLocker(def.seed,nT);haul=0;$('haul').textContent='x0';if(resume)S3.unloadTo(Math.min(1,L.pulled/L.need.pull));A.unlock();
     if(window.SFX&&SFX.music)try{SFX.music('unit');}catch(e){}
     label(resume?'RESUMED · YOUR BID IS SAFE':'UNLOADING · UNIT '+(G.unit+1),def.name.toUpperCase(),def.blurb);await S3.enterLocker();
     lbl.textContent=o.title;$('cleanout').classList.remove('hidden');
-    if(!grid){grid=new Grid($('grid'),IMG,{reveal:onFind,progress:updateHud,stepped:unloadStep,moved:()=>{moveProps=0;movePieces=0;},fly:flyPieces,after:afterMove,bigChain:ch=>{G.st.maxChain=Math.max(G.st.maxChain,ch);}});addEventListener('resize',()=>{if(!$('cleanout').classList.contains('hidden')){grid.layout();}});}
+    if(!grid){grid=new Grid($('grid'),IMG,{reveal:onFind,progress:updateHud,stepped:unloadStep,moved:(r)=>{moveProps=0;movePieces=0;rushMove(r);},fly:flyPieces,after:afterMove,bigChain:ch=>{G.st.maxChain=Math.max(G.st.maxChain,ch);}});addEventListener('resize',()=>{if(!$('cleanout').classList.contains('hidden')){grid.layout();}});}
     grid.load(L,{hint:(!resume&&def.hint&&G.clean===0)?def.hint:null});updateHud();
     $('gridTip').textContent=def.hint?'Swap the glowing pieces to make FOUR in a row!':'Swap neighbors to match 3. Four makes a Hand Truck.';
     if(resume)toast('Welcome back! '+L.moves+' moves left.',1800);
     api.setBusy(false);return new Promise(r=>{CO.done=r;if(resume&&L.status()!=='play')setTimeout(()=>afterMove({}),0);});}
   // ---------- continuous unloading: every match takes pieces out of the 3D unit, one by one, and sends them to the truck ----------
   let haul=0;
-  function unloadStep(ev){if(!L)return;const st=S3.lockerState(),total=st.total;if(!total)return;const frac=Math.min(1,L.pulled/L.need.pull);
+  function unloadStep(ev,chain){if(!L)return;const st=S3.lockerState(),total=st.total;if(!total)return;const frac=Math.min(1,L.pulled/L.need.pull);
     let want=Math.round(frac*total),have=total-st.left+st.queued,add=want-have;const any=ev.cleared.length+ev.broken.length>0;
-    if(any)add=Math.max(add,1+Math.floor(ev.cleared.length/6));const leftN=total-have;const room=leftN-(L.goalsMet()?0:1);add=Math.min(add,Math.max(0,room));if(add>0)S3.unload(add);haulMark(Math.max(0,add),ev.cleared.length);}
+    if(any)add=Math.max(add,1+Math.floor(ev.cleared.length/6));const leftN=total-have;const room=leftN-(L.goalsMet()?0:1);add=Math.min(add,Math.max(0,room));if(add>0)S3.unload(add);haulMark(Math.max(0,add),ev.cleared.length);rushHaul+=G.rush.on?ev.cleared.length:0;if(G.rush.on)A.rushPulse(chain||0);rushAdd(Math.min(10,ev.cleared.length*.9)+(chain>=2?chain*2.5:0)+(ev.fired?ev.fired.length*5:0));}
+  // ---- RUSH: the signature meter. Builds from matches, discoveries and combos. Fires into a few free moves where chains go wild. ----
+  const RUSH_MOVES=6,RUSH_LUCK=.55;let rushHaul=0;
+  function rushUI(){const R=G.rush,f=$('rfill'),b=$('rushBtn');if(!f)return;f.style.width=(R.on?Math.round(R.left/RUSH_MOVES*100):Math.min(100,Math.round(R.m)))+'%';b.classList.toggle('hidden',!(R.m>=100&&!R.on));$('rushRow').querySelector('.rlabel').textContent=R.on?'RUSH x'+R.left:'RUSH';}
+  function rushAdd(n){const R=G.rush;if(R.on||!L)return;const was=R.m;R.m=Math.min(100,R.m+n);if(was<100&&R.m>=100){A.rushReady();banner('RUSH READY!','Tap GO! to fire it',1500);}rushUI();}
+  function rushApply(){const R=G.rush;if(L)L.luck=R.on?RUSH_LUCK:0;document.body.classList.toggle('rush',!!R.on);rushUI();}
+  function rushFire(){const R=G.rush;if(R.on||R.m<100||!L)return;R.on=true;R.left=RUSH_MOVES;R.fires++;rushHaul=0;rushApply();A.rushStart();MO.begin(3);setTimeout(()=>MO.end(),900);banner('RUSH!',RUSH_MOVES+' free moves · chains go wild',1800);grid&&grid.doShake&&grid.doShake(12);save();}
+  function rushEnd(){const R=G.rush;if(!R.on)return;R.on=false;R.left=0;R.m=0;if(L)L.luck=0;document.body.classList.remove('rush');A.rushEnd();if(rushHaul>(G.rec&&G.rec.rush||0)){G.rec=G.rec||{props:0,pieces:0,chain:0};const had=G.rec.rush>0;G.rec.rush=rushHaul;if(had)setTimeout(()=>banner('RECORD RUSH!',rushHaul+' pieces in one Rush',2000),1700);}banner('RUSH OVER',rushHaul+' pieces pulled',1500);rushUI();save();}
+  function rushMove(r){const R=G.rush;if(R.on){if(L)L.moves++;}else if(r&&r.kind==='combo')rushAdd(12);}
+  function rushAfter(){const R=G.rush;if(!R.on)return;R.left--;rushUI();if(R.left<=0)rushEnd();}
+  $('rushBtn').addEventListener('click',rushFire);
+  // Rush finds roll one rarity higher (earned in play only)
+  const RK=['junk','common','uncommon','rare','epic','legendary'];
+  function rushUpgrade(id){if(!G.rush.on||id==='oldsafe'||id==='lockbox'||!itemOf(id)||Math.random()>.7)return id;const it=itemOf(id),cur=RK.indexOf(it.rarity),t=IT.tierAt(G.L);
+    const c=IT.CAT.filter(i=>i.set&&G.album.sets[i.set]&&!i.lockbox&&i.tier<=t&&RK.indexOf(i.rarity)>cur);if(!c.length)return id;const lo=Math.min(...c.map(i=>RK.indexOf(i.rarity))),q=c.filter(i=>RK.indexOf(i.rarity)===lo);return q[Math.floor(Math.random()*q.length)].id;}
   // ---- hauls: how much one move pulls out, with records ----
   let moveProps=0,movePieces=0,seq=0;const HAUL=[[30,'MOTHERLOAD!'],[20,'TRUCKLOAD!'],[12,'BIG HAUL!']];
   S3.setPropHook((n,q)=>{if(!q){seq=0;return;}seq++;A.tick(Math.min(11,Math.floor(seq/2)));if(seq%5===0)A.coin();});
@@ -126,7 +141,7 @@ export function setup(api){
     if(L.shake()){A.shake();grid.doShake(8);grid.float('SHAKE THE SHELVES',grid.gW/2,grid.gW/2,grid.cell*.55,'#fff3d6',1100);grid.spr.forEach(s=>{s.vy=-4;});await wait(520);if(L.hasMove())return;}
     const rest=L.digRest();for(const f of rest){if(f.find)await onFind({find:f.find,kind:f.crate?'crate':'dust'});}updateHud();
     if(L.status()==='play'&&!L.hasMove())L.moves=0;}
-  async function afterMove(out){if(!L||!CO||CO.ending)return;G.st.maxChain=Math.max(G.st.maxChain,L.stats.maxChain);haulRecord();saveActive();updateHud();
+  async function afterMove(out){if(!L||!CO||CO.ending)return;G.st.maxChain=Math.max(G.st.maxChain,L.stats.maxChain);haulRecord();rushAfter();saveActive();updateHud();
     if(L.status()==='play')await unstick();
     const st=L.status();
     if(st==='play'){if(L.moves===3&&!CO.w3){CO.w3=1;tip('3 moves left. Make a special!');}return;}
@@ -153,12 +168,12 @@ export function setup(api){
       <div class="loot"><span class="emoji">📦</span><span class="desc">Keep what you dug up<small>${L.finds.length} find${L.finds.length===1?'':'s'} + half salvage · <b>no roll</b></small></span><button class="secondary" data-act="outA" data-a="keep">Keep</button></div>
       <div class="loot"><span class="emoji">🔁</span><span class="desc">Try again free<small>same unit, fresh stuff. Your bid is never charged again.</small></span><button class="${mercyOk?'secondary':'primary'}" data-act="outA" data-a="retry">Retry</button></div>`,false);
     if(a==='push'){CO.mercy=true;CO.ending=false;L.moves+=3;saveActive();updateHud();api.setBusy(false);A.coin();await unstick();if(L.status()!=='play'){CO.ending=false;await afterMove({});}grid.float('+3 MOVES!',grid.gW/2,grid.gW/2,grid.cell*.8,'#9be27f',1200);return;}
-    if(a==='retry'){CO.ending=false;CO.attempt=(CO.attempt||0)+1;const def=unitDef(CO);CO.def=def;L=new Locker(def,def.seed*7+G.clean+CO.attempt*13,null);giveSpecials(L);const nT2=def.dust.filter(d=>d[3]).length+def.crate.filter(c=>c[2]).length;S3.fillLocker(def.seed,nT2);haul=0;$('haul').textContent='x0';await S3.enterLocker();grid.load(L,{});updateHud();saveActive();api.setBusy(false);await unstick();return;}
+    if(a==='retry'){CO.ending=false;CO.attempt=(CO.attempt||0)+1;const def=unitDef(CO);CO.def=def;L=new Locker(def,def.seed*7+G.clean+CO.attempt*13,null);giveSpecials(L);rushApply();const nT2=def.dust.filter(d=>d[3]).length+def.crate.filter(c=>c[2]).length;S3.fillLocker(def.seed,nT2);haul=0;$('haul').textContent='x0';await S3.enterLocker();grid.load(L,{});updateHud();saveActive();api.setBusy(false);await unstick();return;}
     const partial=nice(PE.salvage*.25*L.salvage*raw());G.cash+=partial;G.earned+=partial;G.active=null;const loot=L.finds.filter(id=>id!=='oldsafe'&&id!=='lockbox');loot.forEach(id=>addToTruck(id,true));G.clean++;cupUnit();hud();$('cleanout').classList.add('hidden');
     await modal(`<div class="eyebrow">PARTLY UNLOADED · NO ROLL</div><h2>${esc(CO.def.name)}</h2>${loot.map(id=>`<div class="loot"><span class="emoji">${itemOf(id).emoji}</span><span class="desc">${itemOf(id).name}<small>into the truck</small></span><b>${fmt(valueOf(id))}</b></div>`).join('')}<div class="loot"><span class="emoji">🧹</span><span class="desc">Half salvage</span><b>+${fmt(partial)}</b></div><p class="note">${G.rolls?'You still have '+G.rolls+' roll'+(G.rolls>1?'s':'')+'.':'No rolls? The free Curb Pile always pays a roll when you sell it out.'}</p><button class="primary" data-act="closeModal">BACK TO THE BOARD</button>`,false);
     await endClean();await afterUnit();}
   handlers.outA=d=>closeModal(d.a);
-  async function endClean(){$('cleanout').classList.add('hidden');document.body.classList.remove('clean');G.active=null;if(window.SFX&&SFX.music)try{SFX.music('yard');}catch(e){}await S3.exitLocker();S3.followPirate();api.setBusy(false);G.usedHere=true;L=null;save();const d=CO.done;CO=null;if(d)d();}
+  async function endClean(){document.body.classList.remove('rush');$('cleanout').classList.add('hidden');document.body.classList.remove('clean');G.active=null;if(window.SFX&&SFX.music)try{SFX.music('yard');}catch(e){}await S3.exitLocker();S3.followPirate();api.setBusy(false);G.usedHere=true;L=null;save();const d=CO.done;CO=null;if(d)d();}
   // after every unit: scripted surge, milestones, safes
   async function afterUnit(){msCheck();if(G.unit===2&&!G.ms.mk1&&G.clean>=2){G.ms.mk1=1;startMarket('toys','surge',1.7,7);await wait(1200);}
     if(G.safes>0){await wait(500);await safeCrack();}await cupEnd();}
@@ -185,7 +200,7 @@ export function setup(api){
     const ms=CUP_MS.map(m=>`<span class="${G.cup.claimed.includes(m.p)?'got':G.cup.pts>=m.p?'got':''}">${m.p}: ${m.t}</span>`).join('');
     await modal(`<div class="eyebrow">SUNNYVALE CUP ${G.cup.n} · ${G.cup.len-G.cup.units} UNITS LEFT</div><h2>You are #${r.rank}</h2>${rows}<div class="cupms">${ms}</div><p class="note">Points: each unit sold out, each treasure, chains, and stealing from rivals. Top 3 win prizes at the end. Local rivals, no real players.</p><button class="primary" data-act="closeModal">LET'S GO</button>`);}
   async function crewView(){const c=G.crew;const pr=modal(`<div class="eyebrow">CREW DIG · ${MATES.join(', ')}</div><h2>${c.n} of ${c.goal} dug</h2><div class="bar big"><i id="crewBar"></i></div><p>Every treasure you dig adds one. Your crew digs too. At ${c.goal}, the chest opens for everyone.</p><p class="note">The crew is simulated on this device. No real players, no purchases.</p><button class="primary" data-act="closeModal">NICE</button>`);$('crewBar').style.width=Math.round(c.n/c.goal*100)+'%';await pr;}
-  async function msView(){const rows=MS.map(m=>`<div class="loot ${G.ms[m.id]?'done':''}"><span class="emoji">${G.ms[m.id]?'✅':'⭐'}</span><span class="desc">${m.t}<small>${G.ms[m.id]?'done':Math.min(m.n,m.f())+'/'+m.n} · ${m.tx}</small></span></div>`).join('');const R=G.rec||{props:0,pieces:0,chain:0};const rec=`<div class="loot"><span class="desc">PERSONAL RECORDS<small>Most props pulled in one move: ${R.props} · Biggest combo: ${R.pieces} pieces · Longest chain: ${R.chain}</small></span></div>`;await modal(`<div class="eyebrow">BUSINESS MILESTONES</div><h2>Grow the business</h2>${rec}${rows}<button class="primary" data-act="closeModal">OK</button>`);}
+  async function msView(){const rows=MS.map(m=>`<div class="loot ${G.ms[m.id]?'done':''}"><span class="emoji">${G.ms[m.id]?'✅':'⭐'}</span><span class="desc">${m.t}<small>${G.ms[m.id]?'done':Math.min(m.n,m.f())+'/'+m.n} · ${m.tx}</small></span></div>`).join('');const R=G.rec||{props:0,pieces:0,chain:0};const rec=`<div class="loot"><span class="desc">PERSONAL RECORDS<small>Most props pulled in one move: ${R.props} · Biggest combo: ${R.pieces} pieces · Longest chain: ${R.chain} · Biggest Rush: ${R.rush||0} pieces · Rushes fired: ${(G.rush&&G.rush.fires)||0}</small></span></div>`;await modal(`<div class="eyebrow">BUSINESS MILESTONES</div><h2>Grow the business</h2>${rec}${rows}<button class="primary" data-act="closeModal">OK</button>`);}
   // ---------- milestones ----------
   const MS=[
     {id:'u1',t:'Unload your first unit',f:()=>G.clean,n:1,r:{cash:2},tx:'cash'},
@@ -274,7 +289,7 @@ export function setup(api){
   // ---------- board turn hook ----------
   P.afterRoll=async()=>{P.cupRoll();marketTick();await P.crewRoll();tray();};
   P.unit=()=>({...S3.lockerState(),pieces:L?L.countPieces():null,pulled:L?L.pulled:null,need:L?L.need.pull:null});P.debugWin=async()=>{if(!L||!CO)return;L.pulled=L.need.pull;L.dug=L.need.dig;L.unlocked=L.need.unlock;await afterMove({});};
-  P.debugFind=async(id)=>{await onFind({find:id,kind:'dust'});};
+  P.debugRush=(m)=>{G.rush.m=m;rushUI();};P.rushState=()=>G.rush;P.debugFind=async(id)=>{await onFind({find:id,kind:'dust'});};
   P.debugReveal=async(id)=>{MO.install();document.body.classList.add('clean');hidePanel();S3.fillLocker(11,1);await S3.enterLocker();S3.unloadTo(.8);await wait(2200);await onFind({find:id,kind:'dust'});S3.lockerDone();await wait(600);document.body.classList.remove('clean');await S3.exitLocker();S3.followPirate();};
   P.debugChain=async(n)=>{if(grid){grid.float(['','','NICE!','HOT STREAK!','ON FIRE!','SOLD!','SOLD, SOLD, SOLD!'][Math.min(n,6)],grid.gW/2,grid.gW/2,grid.cell*(.5+n*.1),'#ffd36b',1200);A.pop(n,3);A.chainWord(n);}};
   P.startMarket=startMarket;P.collectionDone=collectionDone;P.msFire=()=>{const m=MS.find(x=>!G.ms[x.id]);if(!m){banner('MILESTONE!','All milestones done',1800);return;}G.ms[m.id]=1;const t=P.reward(m.r);banner('MILESTONE!',m.t+' · '+t,2600);A.finale();S3.pirateBurst&&S3.pirateBurst();save();tray();};

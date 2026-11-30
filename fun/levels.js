@@ -27,7 +27,7 @@ export function levelDef(n,F,o={}){
     const masks=['full','shelf','corners','cross','wings'];
     t={name:names[d%names.length],blurb:'A fresh unit. Dig, unlock and unload.',mask:masks[(d*2+1)%masks.length],types:wave===1?6:5,moves:16+wave*2,pull:62+wave*8+Math.min(d,6)*2,dust:'rand'+(4+wave),finds:2+(wave===1?1:0),tape:wave===2?2:3,crate:wave===2?0:2+(wave===1?1:0),unlock:wave===2?0:2,web:wave===1?5:2};}
   const big=!!o.big;let seed=(o.seed||(n*977+13))>>>0;const rnd=rngOf(seed);const mask=MASKS[t.mask];const cells=countCells(mask);
-  const used=new Set(),def={name:t.name,blurb:t.blurb,mask,types:t.types,moves:t.moves+(big?4:0),pull:t.pull+(big?14:0),seed,hint:t.hint?{a:[5,2],b:[4,2]}:null,boss:!!t.boss||big,hot:t.boss||big||n===4?Math.floor(rnd()*t.types):null};
+  const used=new Set(),def={name:t.name,blurb:t.blurb,mask,types:t.types,moves:t.moves+(big?4:0),pull:t.pull+(big?14:0),seed,damp:[0,1,3,4].includes(n)?1:3,hint:t.hint?{a:[5,2],b:[4,2]}:null,boss:!!t.boss||big,hot:t.boss||big||n===4?Math.floor(rnd()*t.types):null};
   if(t.hint){def.pre=[[5,0,2],[5,1,2],[5,2,3],[5,3,2],[5,4,4],[4,2,2],[4,1,0],[4,3,1],[3,2,4]];def.pre.forEach(p=>used.add(p[0]*7+p[1]));}
   const nDust=typeof t.dust==='string'?+t.dust.slice(4):t.dust.length;let dustCells=Array.isArray(t.dust)?t.dust.slice():pickCells(rnd,mask,nDust+(big?2:0),used,0,6);
   if(Array.isArray(t.dust)){t.dust.forEach(p=>used.add(p[0]*7+p[1]));}

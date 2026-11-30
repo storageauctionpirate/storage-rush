@@ -22,6 +22,10 @@ export const A={
   tape(){noise(.14,{f:2600,q:1.5,v:.2});tone(300,.08,{type:'triangle',v:.05});},web(){noise(.18,{f:6000,q:2,v:.12});tone(1800,.2,{type:'sine',v:.04,to:900});},
   dust(){noise(.22,{type:'lowpass',f:700,v:.2});},
   // moment director helpers: duck everything for a beat of silence, then hit hard
+  rushReady(){tone(880,.12,{type:'triangle',v:.1});tone(1320,.2,{type:'triangle',v:.1,at:.1});tone(1760,.3,{type:'triangle',v:.08,at:.2});},
+  rushStart(){noise(.9,{f:1200,q:.7,v:.2});tone(110,1.1,{type:'sawtooth',v:.1,to:440,lp:1800});[0,4,7,12,16,19].forEach((x,i)=>tone(hz(x)*1.0,.5,{type:'square',v:.06,at:.1+i*.06,lp:2600}));tone(55,.9,{type:'sine',v:.35,to:35});},
+  rushPulse(i){tone(hz([0,3,7,10,12][i%5])*.5,.12,{type:'square',v:.06,lp:1400});tone(hz(0)*.25,.1,{type:'sine',v:.2,to:50});},
+  rushEnd(){tone(660,.5,{type:'triangle',v:.09,to:220});noise(.5,{f:700,q:.7,v:.1});},
   duck(level,ms){const c=ctx();if(!c||!master)return;const t=c.currentTime;master.gain.cancelScheduledValues(t);master.gain.setValueAtTime(master.gain.value,t);master.gain.linearRampToValueAtTime(.8*level,t+.08);master.gain.linearRampToValueAtTime(.8,t+ms/1000);},
   revealSting(kind){if(kind==='silence'){this.duck(.04,1400);return;}const leg=kind==='boom';tone(leg?46:60,leg?1.6:1.1,{type:'sine',v:.4,to:leg?30:40});noise(leg?1.4:.9,{f:leg?900:1400,q:.6,v:.22});[0,7,12,16,19,24,28].slice(0,leg?7:5).forEach((x,i)=>tone(hz(x)*(leg?1:.75),leg?1.2:.8,{type:'triangle',v:leg?.1:.08,at:.05+i*.07}));if(leg){[31,36].forEach((x,i)=>tone(hz(x),1.6,{type:'sine',v:.07,at:.6+i*.12}));noise(2,{f:6000,v:.1,at:.3});}},
   reveal(r){const big=r==='rare'||r==='epic'||r==='legendary';const root=big?392:523;noise(.5,{f:big?2200:1500,v:.1});[0,4,7,12,big?16:12].forEach((x,i)=>tone(root*Math.pow(2,x/12),.4,{type:'triangle',v:.09,at:.12+i*.09}));if(big){tone(root/2,1.1,{type:'sawtooth',v:.06,lp:900,at:.1});[19,24].forEach((x,i)=>tone(root*Math.pow(2,x/12),.5,{type:'sine',v:.08,at:.6+i*.12}));}},

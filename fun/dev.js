@@ -30,6 +30,11 @@ export function mount(c){
       ['Collection complete (tools)',async()=>{ready();await P.collectionDone('tools');c.boardPanel();}]]],
     ['TREASURE REVEALS (3D cinematic)',RAR.map(r=>[r[0].toUpperCase()+r.slice(1)+' find',async()=>{await reveal(r);}])],
     ['MOMENT DIRECTOR',[2,3,4].map(t=>['Tier '+t+' demo ('+['','','nice','big','jackpot'][t]+')',async()=>{const M=await import('./moment.js');ready();M.begin(t);if(t>=3)c.S3.camShake(.3);setTimeout(()=>M.end(),2600);}]).concat([['Big haul callout (12 pieces)',()=>{ready();P.banner('BIG HAUL!','demo',1200);}]])],
+    ['RUSH METER',[
+      ['Unit 1 with meter FULL (tap GO!)',()=>{ready();P.debugRush(100);return unit('small',0,'RUSH READY · UNIT');}],
+      ['Unit with Rush ALREADY FIRED',()=>{ready();P.devRush=1;return unit('small',G.unit,'RUSH UNIT');}],
+      ['Unit with meter empty',()=>{ready();P.debugRush(0);return unit('small',0,'PLAIN UNIT');}],
+      ['Reset Rush records',()=>{G.rec=Object.assign(G.rec||{},{rush:0});G.rush={m:0,on:false,left:0,fires:0,best:0};c.save();}]]],
     ['LOCKER TYPES',[
       ['Curb pile (free)',()=>unit('curb',0,'THE CURB PILE · FREE')],
       ['Small garage unit',()=>unit('small',G.unit,'DUSTY GARAGE UNIT')],
